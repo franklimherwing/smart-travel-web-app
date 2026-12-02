@@ -113,7 +113,7 @@ export function POIBottomSheet({
       return;
     }
 
-    if (language === 'es' && !spanish) { setNotice(translationError ? 'Audio no disponible: falta la traducción.' : 'Traduciendo para el audio…'); return; }
+    if (language === 'es' && !spanish) { setNotice('Audio no disponible: falta la traducción.'); return; }
 
     const narrationPOI = language === 'es' && spanish ? {...poi, shortDescription: spanish.shortDescription, longDescription: spanish.longDescription, facts: spanish.facts} : poi;
     const text = buildNarration(narrationPOI, language);
@@ -195,7 +195,7 @@ export function POIBottomSheet({
           <h3>{language === 'es' ? 'La historia' : 'The story'}</h3>
           <p>{displayLong}</p>
           <h3>{language === 'es' ? 'Datos interesantes' : 'Quick facts'}</h3>
-          {displayFacts.length ? <ul>{displayFacts.map(fact => <li key={fact}>{fact}</li>)}</ul> : <p>{language === 'es' ? (translationError ? 'Datos en español no disponibles.' : 'Traduciendo datos…') : ''}</p>}
+          {displayFacts.length ? <ul>{displayFacts.map(fact => <li key={fact}>{fact}</li>)}</ul> : <p>{language === 'es' ? ('Datos en español no disponibles.') : ''}</p>}
           {kidMode && displayFacts[0] && <><h3>{t(language,'kidFact')}</h3><p>{displayFacts[0]}</p></>}<div className="story-feedback"><span>{t(language,'storyHelpful')}</span><button className={feedback==='up'?'active':''} onClick={()=>{localStorage.setItem(feedbackKey,'up');setFeedback('up')}}>👍</button><button className={feedback==='down'?'active':''} onClick={()=>{localStorage.setItem(feedbackKey,'down');setFeedback('down')}}>👎</button>{feedback&&<small>{t(language,'thanksFeedback')}</small>}</div><h3>{language === 'es' ? 'Fuentes' : 'Sources'}</h3>
           <div className="poi-sources">
             {poi.sources.map(source => (
