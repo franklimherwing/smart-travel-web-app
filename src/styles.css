@@ -921,3 +921,5 @@ button:active { transform: scale(.96); }
 .next-stop-strip{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 156px)}
 
 .demo-switcher{max-width:calc(100vw - 20px);overflow-x:auto;justify-content:flex-start;flex-wrap:nowrap}.demo-switcher button{flex-shrink:0}
+
+.itinerary-panel{z-index:1800;overflow:auto}.itinerary-panel select{display:block;width:100%;padding:12px;margin:8px 0 16px;border-radius:10px;font:inherit}.itinerary-panel .practical-body{overflow:auto}.theme-dark .itinerary-panel select{background:#30312e;color:white}
