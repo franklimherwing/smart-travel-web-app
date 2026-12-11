@@ -1,43 +1,23 @@
-const CACHE = 'smart-travel-v0.15.3';
+const CACHE = 'smart-travel-v0.15.4';
 const CORE = ['/', '/index.html', '/manifest.webmanifest'];
-
-self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(CORE)));
-  self.skipWaiting();
+async function prepare(){
+ const cache=await caches.open(CACHE);
+ const response=await fetch('/index.html',{cache:'reload'});
+ if(!response.ok)throw new Error('App unavailable');
+ const html=await response.clone().text();
+ const assets=[...html.matchAll(/(?:src|href)=["']([^"']+)["']/g)].map(m=>new URL(m[1],self.location.origin)).filter(u=>u.origin===self.location.origin&&u.pathname.startsWith('/assets/')).map(u=>u.href);
+ if(!assets.some(a=>a.endsWith('.js')))throw new Error('App bundle missing');
+ await cache.addAll([...new Set([...CORE.filter(p=>p!='/index.html'&&p!='/'),...assets])]);
+ await cache.put('/index.html',response);
+}
+self.addEventListener('install',event=>event.waitUntil(prepare().then(()=>self.skipWaiting())));
+self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('smart-travel-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
+self.addEventListener('message',event=>{
+ if(event.data?.type==='OFFLINE_STATUS')event.waitUntil((async()=>{try{const cache=await caches.open(CACHE);const html=await cache.match('/index.html');event.ports[0]?.postMessage({ready:!!html})}catch{event.ports[0]?.postMessage({ready:false})}})());
 });
-
-self.addEventListener('activate', event => {
-  event.waitUntil(
-    caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE).map(key => caches.delete(key))))
-  );
-  self.clients.claim();
-});
-
-self.addEventListener('fetch', event => {
-  if (event.request.method !== 'GET') return;
-  const url = new URL(event.request.url);
-  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/.netlify/functions/')) return;
-
-  // Navigation is network-first so a newly deployed version appears quickly on iPhone.
-  if (event.request.mode === 'navigate') {
-    event.respondWith(
-      fetch(event.request).then(response => {
-        const copy = response.clone();
-        caches.open(CACHE).then(cache => cache.put('/index.html', copy));
-        return response;
-      }).catch(() => caches.match('/index.html'))
-    );
-    return;
-  }
-
-  // Static assets can be cached for faster repeat visits.
-  event.respondWith(
-    caches.match(event.request).then(cached => cached || fetch(event.request).then(response => {
-      if (response.ok && url.origin === self.location.origin) {
-        const copy = response.clone();
-        caches.open(CACHE).then(cache => cache.put(event.request, copy));
-      }
-      return response;
-    }))
-  );
+self.addEventListener('fetch',event=>{
+ const url=new URL(event.request.url);
+ if(event.request.method!=='GET'||url.origin!==self.location.origin||url.pathname.startsWith('/api/')||url.pathname.startsWith('/.netlify/functions/'))return;
+ if(event.request.mode==='navigate'){event.respondWith(fetch(event.request).catch(async()=>await caches.match('/index.html')||Response.error()));return}
+ event.respondWith((async()=>{const cache=await caches.open(CACHE);const cached=await cache.match(event.request);if(cached)return cached;const response=await fetch(event.request);if(response.ok&&url.pathname.startsWith('/assets/'))await cache.put(event.request,response.clone());return response})());
 });
