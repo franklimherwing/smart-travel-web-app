@@ -919,3 +919,5 @@ button:active { transform: scale(.96); }
 .app-signature:not(.panel-open){bottom:calc(max(18px,env(safe-area-inset-bottom)) + 34px)}
 .ai-dock{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 76px)}
 .next-stop-strip{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 156px)}
+
+.demo-switcher{max-width:calc(100vw - 20px);overflow-x:auto;justify-content:flex-start;flex-wrap:nowrap}.demo-switcher button{flex-shrink:0}
