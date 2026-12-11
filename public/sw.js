@@ -1,4 +1,4 @@
-const CACHE = 'smart-travel-v0.14.4';
+const CACHE = 'smart-travel-v0.15.0';
 const CORE = ['/', '/index.html', '/manifest.webmanifest'];
 
 self.addEventListener('install', event => {
