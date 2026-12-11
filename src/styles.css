@@ -905,7 +905,7 @@ button:active { transform: scale(.96); }
 
 .english-only-badge{display:inline-block;margin-left:6px;padding:2px 6px;border-radius:999px;background:#eee6d6;color:#65583e;font-size:10px;font-weight:800;vertical-align:middle}.theme-dark .english-only-badge{background:#4a4335;color:#f5e7c4}
 
-/* v0.14.2: larger travel controls, clear bottom credit and map attribution. */
+/* v0.14.3: larger travel controls, clear bottom credit and map attribution. */
 .ai-dock{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 38px)}
 .bottom-primary-actions button{height:68px;min-height:68px;font-size:17px;gap:6px}
 .bottom-primary-actions .ask-me-button span{font-size:24px}
@@ -914,3 +914,8 @@ button:active { transform: scale(.96); }
 .app-signature span + span{font-size:15px;font-weight:900}
 .next-stop-strip{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 118px)}
 @media(max-width:520px){.bottom-primary-actions button{height:64px;min-height:64px;font-size:15px;padding:5px 3px;flex-direction:column;gap:3px}.bottom-primary-actions .ask-me-button{flex-direction:column}.bottom-primary-actions .more-button{font-size:26px}.app-signature:not(.panel-open){font-size:11px}.app-signature span + span{font-size:14px}}
+
+/* Keep credit above bottom hosting overlays without covering the action dock. */
+.app-signature:not(.panel-open){bottom:calc(max(18px,env(safe-area-inset-bottom)) + 34px)}
+.ai-dock{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 76px)}
+.next-stop-strip{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 156px)}
