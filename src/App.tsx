@@ -1,3 +1,4 @@
+import { europeCities, europePOIs } from './data/europe-pois';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { TravelMap } from './components/map/TravelMap';
@@ -22,7 +23,7 @@ import { buildTour,bearingArrow,distanceKm,routeDistanceKm,walkingMinutes } from
 import { practicalInfo } from './data/practical-info';
 import { t } from './i18n';
 
-type Demo = 'rome' | 'guatemala' | 'zacapa' | 'boston';
+type Demo = 'rome' | 'guatemala' | 'zacapa' | 'boston' | typeof europeCities[number][0];
 type MapFilter = PlaceCategory | 'all';
 type ResumeData={demo:Demo;ids:string[];index:number;minutes:number};
 
@@ -33,7 +34,7 @@ function narrationText(poi: POI, language:string) {
 
 export default function App() {
   const { position, error } = useGeolocation();
-  const allPOIs = useMemo(() => withSpanishPOIs([...romePOIs, ...romeExpansionPOIs, ...bostonPOIs, ...guatemalaCityPOIs, ...guatemalaExpansionPOIs, ...zacapaPOIs, ...zacapaExtraPOIs, ...zacapaExpansionPOIs]), []);
+  const allPOIs = useMemo(() => withSpanishPOIs([...europePOIs, ...romePOIs, ...romeExpansionPOIs, ...bostonPOIs, ...guatemalaCityPOIs, ...guatemalaExpansionPOIs, ...zacapaPOIs, ...zacapaExtraPOIs, ...zacapaExpansionPOIs]), []);
   const nearbyPOI = useNearbyPOI(position, allPOIs);
   const [selectedPOI, setSelectedPOI] = useState<POI | null>(null);
   const [demo, setDemo] = useState<Demo>('rome');
@@ -75,13 +76,14 @@ export default function App() {
 
   useEffect(() => {
     if (!position || manualDestination.current) return;
-    const destinations:[Demo,number,number][] = [['rome',41.8986,12.4769],['guatemala',14.6418,-90.5137],['zacapa',14.985,-89.55],['boston',42.3601,-71.0547]];
+    const destinations:[Demo,number,number][] = [['rome',41.8986,12.4769],['guatemala',14.6418,-90.5137],['zacapa',14.985,-89.55],['boston',42.3601,-71.0547],...europeCities.map(([id,,, ,lat,lng]):[Demo,number,number]=>[id,lat,lng])];
     const nearest = destinations.map(([id,lat,lng]) => ({id,d:Math.hypot(position.lat-lat, position.lng-lng)})).sort((a,b)=>a.d-b.d)[0];
     if (nearest && nearest.d < .65) setDemo(nearest.id);
   }, [position]);
 
-  const activePOIs = demo === 'boston' ? allPOIs.filter(p=>p.id.startsWith('boston-')) : demo === 'guatemala' ? allPOIs.filter(p=>p.id.startsWith('gt-')) : demo === 'zacapa' ? allPOIs.filter(p=>p.id.startsWith('zacapa-')||p.id.startsWith('zx-')) : allPOIs.filter(p=>p.id.startsWith('rome-')||['colosseum','forum','pantheon','trevi','spanish-steps','navona','castel-sant-angelo','st-peters'].includes(p.id));
-  const destinationName = language==='es' ? (demo==='boston'?'Boston, Massachusetts':demo==='guatemala'?'Ciudad de Guatemala':demo==='zacapa'?'Zacapa, Guatemala':'Roma, Italia') : (demo==='boston'?'Boston, Massachusetts':demo==='guatemala'?'Guatemala City':demo==='zacapa'?'Zacapa, Guatemala':'Rome, Italy');
+  const europeanCity = europeCities.find(c=>c[0]===demo);
+  const activePOIs = europeanCity ? allPOIs.filter(p=>p.id.startsWith(demo+'-')) : demo === 'boston' ? allPOIs.filter(p=>p.id.startsWith('boston-')) : demo === 'guatemala' ? allPOIs.filter(p=>p.id.startsWith('gt-')) : demo === 'zacapa' ? allPOIs.filter(p=>p.id.startsWith('zacapa-')||p.id.startsWith('zx-')) : allPOIs.filter(p=>p.id.startsWith('rome-')||['colosseum','forum','pantheon','trevi','spanish-steps','navona','castel-sant-angelo','st-peters'].includes(p.id));
+  const destinationName = europeanCity ? europeanCity[language==='es'?2:1] : language==='es' ? (demo==='boston'?'Boston, Massachusetts':demo==='guatemala'?'Ciudad de Guatemala':demo==='zacapa'?'Zacapa, Guatemala':'Roma, Italia') : (demo==='boston'?'Boston, Massachusetts':demo==='guatemala'?'Guatemala City':demo==='zacapa'?'Zacapa, Guatemala':'Rome, Italy');
   const filteredPOIs = useMemo(() => activePOIs.filter(p => mapFilter === 'all' || matchesCategory(p, mapFilter)), [activePOIs, mapFilter]);
   const selectedIndex = selectedPOI ? filteredPOIs.findIndex(p => p.id === selectedPOI.id) : -1;
   const previousPOI = selectedIndex > 0 ? filteredPOIs[selectedIndex - 1] : selectedIndex === 0 && filteredPOIs.length > 1 ? filteredPOIs[filteredPOIs.length - 1] : null;
@@ -90,7 +92,7 @@ export default function App() {
   const tourStops = useMemo(() => buildTour(activePOIs,tourMinutes), [activePOIs,tourMinutes]);
   const routeKm=routeDistanceKm(activeTour.length?activeTour:tourStops);
   const routeWalk=walkingMinutes(routeKm);
-  const info=practicalInfo[demo];
+  const info=practicalInfo[demo as keyof typeof practicalInfo] ?? practicalInfo.rome;
 
   const openTour = () => { stopNaturalNarration(); setSelectedPOI(null); setShowTour(true); };
 
@@ -157,6 +159,7 @@ export default function App() {
       <button className={demo==='boston'?'active':''} onClick={()=>openDemo('boston')}>🇺🇸 Boston</button><button className={demo==='rome'?'active':''} onClick={()=>openDemo('rome')}>🏛️ {language==='es'?'Roma':'Rome'}</button>
       <button className={demo==='guatemala'?'active':''} onClick={()=>openDemo('guatemala')}>🇬🇹 {language==='es'?'Ciudad de Guatemala':'Guatemala City'}</button>
       <button className={demo==='zacapa'?'active':''} onClick={()=>openDemo('zacapa')}>🌄 Zacapa</button>
+    {europeCities.map(([id,en,es,flag])=><button key={id} className={demo===id?'active':''} onClick={()=>openDemo(id)}>{flag} {language==='es'?es:en}</button>)}
     <button className="practical-button" aria-label={t(language,'goodToKnow')} onClick={()=>setShowPractical(true)}>ⓘ</button></nav>
     <aside className="category-rail" aria-label={language === 'es' ? 'Filtros del mapa' : 'Map filters'}>
       <button className={mapFilter==='history'?'active':''} onClick={()=>setMapFilter('history')} title={language==='es'?'Historia':'History'}><span>🏛️</span><small>{language==='es'?'Historia':'History'}</small></button>
@@ -187,7 +190,7 @@ export default function App() {
     </section>}
     {speechState.active && <button className="global-speech-control" aria-label={speechState.paused ? (language==='es'?'Continuar narración':'Resume narration') : (language==='es'?'Pausar narración':'Pause narration')} onClick={()=>speechState.paused?resumeNaturalNarration():pauseNaturalNarration()}>{speechState.paused?'▶':'■'}</button>}
     {tourIndex>=0&&nextTourStop&&!showTour&&<aside className="next-stop-strip"><b>{arrow}</b><div><small>{t(language,'nextStop')} · {nextDistance.toFixed(1)} km · {t(language,'routeInfo')}: {routeKm.toFixed(1)} km · {t(language,'walkTime',{n:routeWalk})}</small><strong>{language==='es'?(nextTourStop.nameEs??nextTourStop.name):nextTourStop.name}</strong></div><button onClick={()=>setSelectedPOI(nextTourStop)}>{t(language,'details')}</button></aside>}
-    <div className={`app-signature ${(selectedPOI||showChat||showTour||showExplore||showCamera||showPractical)?'panel-open':''}`}><span>Smart AI Travel by Franklim Herwing</span><span>v0.14.4</span></div>
+    <div className={`app-signature ${(selectedPOI||showChat||showTour||showExplore||showCamera||showPractical)?'panel-open':''}`}><span>Smart AI Travel by Franklim Herwing</span><span>v0.15.0</span></div>
     <AnimatePresence>{showExplore && <ExplorePanel pois={activePOIs} savedIds={savedIds} hasGps={!!position} destinationName={destinationName} language={language} onClose={()=>setShowExplore(false)} onSelect={p=>{setSelectedPOI(p);setShowExplore(false)}} />}</AnimatePresence>
     <AnimatePresence>{showPractical&&<motion.section className="practical-panel" initial={{y:'100%'}} animate={{y:0}} exit={{y:'100%'}}><header><div><small>{destinationName}</small><h2>{t(language,'goodToKnow')}</h2></div><button onClick={()=>setShowPractical(false)}>×</button></header><div className="practical-body"><p><b>☎ {t(language,'emergency')}:</b> {info.emergency}</p><p><b>⚕ {t(language,'health')}:</b> {language==='es'?info.health.es:info.health.en}</p><p><b>☕ {t(language,'comfort')}:</b> {language==='es'?info.comfort.es:info.comfort.en}</p></div></motion.section>}</AnimatePresence>
     <AnimatePresence>{showCamera && <CameraGuide language={language} onClose={()=>setShowCamera(false)} />}</AnimatePresence>
