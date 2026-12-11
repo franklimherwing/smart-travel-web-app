@@ -65,8 +65,7 @@ export function POIBottomSheet({
   const [speechError, setSpeechError] = useState(false);
   const feedbackKey = `smarttravel-feedback:${poi.id}:${Array.from(poi.longDescription).reduce((a,ch)=>((a*31+ch.charCodeAt(0))|0),0)}`;
   const [feedback,setFeedback]=useState<string>(()=>localStorage.getItem(feedbackKey)||'');
-  const spanish = poi.shortDescriptionEs && poi.longDescriptionEs && poi.factsEs?.length ? {shortDescription:poi.shortDescriptionEs,longDescription:poi.longDescriptionEs,facts:poi.factsEs} : null;
-  const spanishMissing = language === 'es' && !spanish;
+  const spanishMissing = language === 'es' && (!poi.nameEs?.trim() || !poi.shortDescriptionEs?.trim() || !poi.longDescriptionEs?.trim() || !poi.factsEs?.length);
   const displayName = language === 'es' ? (poi.nameEs?.trim() || poi.name) : poi.name;
   const rawShort = language === 'es' ? (poi.shortDescriptionEs?.trim() || poi.shortDescription) : poi.shortDescription;
   const rawLong = language === 'es' ? (poi.longDescriptionEs?.trim() || poi.longDescription) : poi.longDescription;
@@ -89,7 +88,8 @@ export function POIBottomSheet({
   useEffect(() => {
     setNotice('');
     setExpanded(false);
-  }, [poi.id]);
+    setFeedback(localStorage.getItem(feedbackKey)||'');
+  }, [poi.id,feedbackKey]);
 
 
   useEffect(() => {
@@ -113,10 +113,7 @@ export function POIBottomSheet({
       return;
     }
 
-    if (language === 'es' && !spanish) { setNotice(translationError ? 'Audio no disponible: falta la traducción.' : 'Traduciendo para el audio…'); return; }
-
-    const narrationPOI = language === 'es' && spanish ? {...poi, shortDescription: spanish.shortDescription, longDescription: spanish.longDescription, facts: spanish.facts} : poi;
-    const text = buildNarration(narrationPOI, language);
+    const text = buildNarration(poi, language);
     if (!('speechSynthesis' in window)) { setNotice(language==='es'?'Audio no disponible en este navegador.':'Audio is unavailable in this browser.'); return; }
     setNotice('');
     setSpeechError(false);
@@ -195,7 +192,7 @@ export function POIBottomSheet({
           <h3>{language === 'es' ? 'La historia' : 'The story'}</h3>
           <p>{displayLong}</p>
           <h3>{language === 'es' ? 'Datos interesantes' : 'Quick facts'}</h3>
-          {displayFacts.length ? <ul>{displayFacts.map(fact => <li key={fact}>{fact}</li>)}</ul> : <p>{language === 'es' ? (translationError ? 'Datos en español no disponibles.' : 'Traduciendo datos…') : ''}</p>}
+          {displayFacts.length ? <ul>{displayFacts.map(fact => <li key={fact}>{fact}</li>)}</ul> : <p>{language === 'es' ? 'No hay datos disponibles.' : 'No facts available.'}</p>}
           {kidMode && displayFacts[0] && <><h3>{t(language,'kidFact')}</h3><p>{displayFacts[0]}</p></>}<div className="story-feedback"><span>{t(language,'storyHelpful')}</span><button className={feedback==='up'?'active':''} onClick={()=>{localStorage.setItem(feedbackKey,'up');setFeedback('up')}}>👍</button><button className={feedback==='down'?'active':''} onClick={()=>{localStorage.setItem(feedbackKey,'down');setFeedback('down')}}>👎</button>{feedback&&<small>{t(language,'thanksFeedback')}</small>}</div><h3>{language === 'es' ? 'Fuentes' : 'Sources'}</h3>
           <div className="poi-sources">
             {poi.sources.map(source => (
