@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { readLocal, restoreValue, saveValue } from '../utils/tripStorage';
 import { OfflineStatus } from './OfflineStatus';
 import { Itinerary as GuideItinerary } from './Itinerary';
 import { defaultDay, distanceMeters, icsForStop, localDay, maps, nextStop, parseTrip, type Stop } from '../utils/privateTrip';
@@ -6,19 +7,20 @@ import type { UserPosition } from '../hooks/useGeolocation';
 const STORAGE='smarttravel-private-trip-v1';
 const DONE='smarttravel-private-arrivals-v1';
 const ACTIVE='smarttravel-private-active-arrival-v1';
-const read=(key:string)=>{try{return localStorage.getItem(key)}catch{return null}};
-const put=(key:string,value:string|null)=>{try{value===null?localStorage.removeItem(key):localStorage.setItem(key,value);return true}catch{return false}};
+const put=(key:string,value:string|null)=>{ void saveValue(key,value); };
 type Check={at:number;mode:'gps'|'manual'};
-function readDone():Record<string,Check>{try{const v=JSON.parse(read(DONE)??'{}');return v&&typeof v==='object'&&!Array.isArray(v)?v:{}}catch{return {}}}
-const readTrip=()=>{try{const val=read(STORAGE);return val?parseTrip(val):null}catch{return null}};
+function readDone(raw=readLocal(DONE)):Record<string,Check>{try{const v=JSON.parse(raw||'{}');return v&&typeof v==='object'&&!Array.isArray(v)?v:{}}catch{return {}}}
+const readTrip=()=>{try{const val=readLocal(STORAGE);return val?parseTrip(val):null}catch{return null}};
 export function PrivateItinerary({onClose,position,language}:{onClose:()=>void;position:UserPosition|null;language:string}){
   const [trip,setTrip]=useState(readTrip);
-  const [done,setDone]=useState(readDone);
+  const [done,setDone]=useState(()=>readDone());
+  const [loading,setLoading]=useState(true);
+  const [saving,setSaving]=useState(false);
   const [chosen,setChosen]=useState<string|null>(null);
   const [now,setNow]=useState(Date.now);
   const [notice,setNotice]=useState('');
   const [legacy,setLegacy]=useState(false);
-  const [armed,setArmed]=useState<string|null>(()=>read(ACTIVE));
+  const [armed,setArmed]=useState<string|null>(()=>readLocal(ACTIVE)||null);
   const [lead,setLead]=useState(40);
   const [visible,setVisible]=useState(()=>!document.hidden);
   const nearby=useRef<{since:number;latest:number;key:string}|null>(null);
@@ -41,6 +43,14 @@ export function PrivateItinerary({onClose,position,language}:{onClose:()=>void;p
   const target=trip?.days.flatMap(d=>d.schedule).find(s=>id(s)===armed&&!done[id(s)])??null;
   const targetId=target?id(target):null;
   useEffect(()=>{
+    let active=true;
+    void Promise.all([restoreValue(STORAGE,parseTrip),restoreValue(DONE,JSON.parse),restoreValue(ACTIVE)]).then(([raw,checks,checkTarget])=>{
+      if(!active)return;
+      setTrip(raw?parseTrip(raw):null);setDone(readDone(checks));setArmed(checkTarget);setLoading(false);
+    });
+    return()=>{active=false};
+  },[]);
+  useEffect(()=>{
     const refresh=()=>{setNow(Date.now());setVisible(!document.hidden);if(document.hidden)nearby.current=null};
     const t=window.setInterval(refresh,10_000);
     document.addEventListener('visibilitychange',refresh);
@@ -61,13 +71,23 @@ export function PrivateItinerary({onClose,position,language}:{onClose:()=>void;p
     }
   },[position,visible,targetId]);
   async function importFile(file?:File){
-    if(!file)return;
+    if(!file||saving)return;
+    setSaving(true);
     try{
       if(file.size>1_000_000)throw Error('Choose a Smart Travel JSON file smaller than 1 MB.');
+      void navigator.storage?.persist?.().catch(()=>false);
       const raw=await file.text();const result=parseTrip(raw);
-      const saved=put(STORAGE,raw);setTrip(result);setChosen(null);setArmed(null);put(ACTIVE,null);
-      setNotice(saved?`Imported ${result.days.length} days. Saved only on this device.`:'Imported for this session. This browser blocked device storage.');
+      const saved=await saveValue(STORAGE,raw);setTrip(result);setChosen(null);setArmed(null);put(ACTIVE,null);
+      setNotice(saved?`Saved ${result.days.length} days on this app. No need to import again here.`:'Imported for this session. This browser blocked device storage.');
     }catch(error){setNotice(error instanceof Error&&!(error instanceof SyntaxError)?error.message:'Could not read the file. Choose the Smart Travel itinerary JSON.')}
+    finally{setSaving(false)}
+  }
+  async function removeTrip(){
+    if(saving)return;
+    setSaving(true);
+    const results=await Promise.all([saveValue(STORAGE,null),saveValue(DONE,null),saveValue(ACTIVE,null)]);
+    setTrip(null);setDone({});setArmed(null);setSaving(false);
+    setNotice(results.every(Boolean)?'Removed the private itinerary and checkmarks from this app.':'Removed from this view, but some browser storage could not be cleared.');
   }
   function arm(s:Stop){
     if(!done[id(s)]&&s.suggestedCheckInMode==='proximity-or-manual'&&s.place.coordinates){setArmed(id(s));put(ACTIVE,id(s));nearby.current=null}
@@ -88,11 +108,12 @@ export function PrivateItinerary({onClose,position,language}:{onClose:()=>void;p
   return <section className="practical-panel itinerary-panel private-trip" role="dialog" aria-modal="true" aria-labelledby="private-trip-title">
     <header><div><small>{trip?.title??'Smart AI Travel'}</small><h2 id="private-trip-title">{language==='es'?'Mi itinerario':'My Itinerary'}</h2></div><button onClick={onClose} aria-label="Close itinerary">×</button></header>
     <div className="practical-body">
-      {!trip&&<p>Import your Smart Travel itinerary JSON from Files. Your schedule and checkmarks stay on this device.</p>}
-      {!trip&&<label className="trip-import">Import itinerary (.json)<input type="file" accept=".json,application/json" onChange={e=>{void importFile(e.currentTarget.files?.[0]);e.currentTarget.value=''}}/></label>}
+      {loading&&<p role="status">Loading your saved itinerary…</p>}
+      {!loading&&!trip&&<p>No itinerary is saved in this copy of the app. Add it once from Files. It stays private on this device.</p>}
+      {!loading&&!trip&&<label className="trip-import">Import itinerary (.json)<input type="file" disabled={saving} accept=".json,application/json" onChange={e=>{void importFile(e.currentTarget.files?.[0]);e.currentTarget.value=''}}/></label>}
       {notice&&<p role="status" className={notice.startsWith("➜")?"trip-arrived":undefined}>{notice}</p>}
-      {!trip&&<><button className="trip-secondary" onClick={()=>setLegacy(true)}>Open the original Europe guide</button><OfflineStatus/></>}
-      {trip&&day&&<>
+      {!loading&&!trip&&<><button className="trip-secondary" onClick={()=>setLegacy(true)}>Open the original Europe guide</button><OfflineStatus/></>}
+      {!loading&&trip&&day&&<>
       <div className="trip-today-heading"><strong>{new Intl.DateTimeFormat('en',{weekday:'long',month:'short',day:'numeric',timeZone:'UTC'}).format(new Date(day.date+'T12:00Z'))} · {day.title}</strong></div>
       {next&&checkStop&&<aside className="trip-next trip-next-simple">
         <div><small>{today?'CURRENT OR NEXT STOP':'FIRST UNFINISHED STOP'}</small><strong>{next.place.name}</strong>
@@ -124,7 +145,7 @@ export function PrivateItinerary({onClose,position,language}:{onClose:()=>void;p
         </article>;
       })}</div>
       {day.food.length>0&&<div className="trip-timeline"><h3>Food &amp; what to order</h3>{day.food.map(f=><article className="trip-stop" key={f.id}><small>{f.mealLabel}</small><h3>{f.place.name}</h3><span>{f.place.address}</span><p>{f.orderSuggestion}</p><div className="trip-actions"><a className="trip-go" href={maps(f.place,true)} target="_blank" rel="noopener noreferrer">GO NOW ↗</a><a href={f.menuUrl} target="_blank" rel="noopener noreferrer">Menu ↗</a></div></article>)}</div>}
-      <details className="trip-tools"><summary>Trip file, privacy and offline use</summary><label className="trip-import">Import an updated itinerary<input type="file" accept=".json,application/json" onChange={e=>{void importFile(e.currentTarget.files?.[0]);e.currentTarget.value=''}}/></label><p>GPS arrival checks run only while this panel is open and visible. Apple Maps receives your destination when you open directions. Calendar reminders require importing the file. The app does not send this itinerary or arrival history to its server.</p><OfflineStatus/><button className="trip-secondary" onClick={()=>{put(STORAGE,null);put(DONE,null);put(ACTIVE,null);setTrip(null);setDone({});setArmed(null);setNotice('Removed the private itinerary and checkmarks from this device.')}}>Remove local trip and checkmarks</button></details>
+      <details className="trip-tools"><summary>Trip file, privacy and offline use</summary><label className="trip-import">Import an updated itinerary<input type="file" disabled={saving} accept=".json,application/json" onChange={e=>{void importFile(e.currentTarget.files?.[0]);e.currentTarget.value=''}}/></label><p>GPS arrival checks run only while this panel is open and visible. Apple Maps receives your destination when you open directions. Calendar reminders require importing the file. The app does not send this itinerary or arrival history to its server.</p><OfflineStatus/><button className="trip-secondary" disabled={saving} onClick={()=>{void removeTrip()}}>Remove local trip and checkmarks</button></details>
       </>}
     </div>
   </section>;

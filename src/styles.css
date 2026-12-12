@@ -996,3 +996,26 @@ button:active { transform: scale(.96); }
  .voice-menu{top:calc(max(14px,env(safe-area-inset-top)) + 176px)}
  .category-rail{top:calc(max(14px,env(safe-area-inset-top)) + 183px)}
 }
+
+/* Use a black glyph and a light surface for close/back controls in both themes. */
+.app-shell .app-close,
+.app-shell .private-trip > header > button,
+.app-shell .practical-panel > header > button,
+.app-shell .tour-overview > header > button,
+.app-shell .camera-guide > header > button,
+.app-shell .guide-chat > header > button,
+.app-shell .explore-head-actions > button,
+.app-shell .poi-sheet .sheet-close,
+.app-shell .search-panel-heading > button,
+.app-shell .search-row > button {
+  color: #080808;
+  background: #fff;
+  border: 1px solid #838984;
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 24px;
+  line-height: 1;
+  font-weight: 750;
+}
+.app-shell .nearby-dismiss.app-close { min-width: 36px; min-height: 36px; font-size: 22px; }
+.app-shell .app-close:focus-visible { outline: 3px solid #0f766e; outline-offset: 3px; }
