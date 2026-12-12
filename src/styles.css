@@ -925,3 +925,40 @@ button:active { transform: scale(.96); }
 .itinerary-panel{z-index:1800;overflow:auto}.itinerary-panel select{display:block;width:100%;padding:12px;margin:8px 0 16px;border-radius:10px;font:inherit}.itinerary-panel .practical-body{overflow:auto}.theme-dark .itinerary-panel select{background:#30312e;color:white}
 
 .transport-reminder{border-top:1px solid #8885;margin:20px 0;padding:12px 0}.transport-reminder label{display:block;margin:12px 0}.transport-reminder input{display:block;width:100%;box-sizing:border-box;padding:12px;border:1px solid #8885;border-radius:10px;font:inherit;background:transparent;color:inherit}.transport-reminder button{padding:12px;border-radius:12px}
+
+/* Private trip preview: same panel, typography and accent as the guide. */
+.trip-home-button strong{line-height:1.04}
+.private-trip .practical-body p{padding:10px 12px}
+.private-trip .trip-import{display:grid;gap:6px;font-weight:650}
+.private-trip .trip-import input{max-width:100%;font:inherit}
+.private-trip .trip-date-row{display:flex;align-items:end;gap:9px}
+.private-trip .trip-date-row label{flex:1;min-width:0}
+.private-trip .trip-date-row select,.private-trip .trip-lead select{margin:4px 0;padding:8px}
+.private-trip .trip-lead select{width:auto;display:inline-block;margin-left:8px}
+.trip-next{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#dcefeb;padding:11px 12px;border-radius:14px}
+.trip-next div{display:grid;gap:3px}
+.trip-go{display:inline-flex;align-items:center;min-height:40px;padding:7px 10px;border-radius:10px;color:white!important;background:#0f766e;text-decoration:none;font-size:.82rem;font-weight:800;white-space:nowrap}
+.trip-timeline{display:grid;gap:9px}
+.trip-stop{display:grid;gap:5px;border:1px solid #c9ded8;border-radius:13px;padding:11px;scroll-margin-top:12px}
+.trip-stop.trip-highlight{border-color:#0f766e;box-shadow:0 0 0 1px #0f766e}
+.trip-stop h3{margin:0;font:700 1.1rem Georgia,serif}
+.trip-stop-meta,.trip-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.trip-stop-meta small{color:#4b625d}.trip-arrived{color:#137047}
+.trip-secondary{font:inherit;font-size:.85rem;min-height:38px;border:1px solid #b9d1c9;border-radius:9px;background:transparent;color:inherit;padding:5px 8px;cursor:pointer}
+.theme-dark .trip-next{background:#173c36}
+.theme-dark .trip-stop{border-color:#4b6762}
+.theme-dark .trip-stop.trip-highlight{border-color:#43ad98}
+.theme-dark .trip-arrived{color:#67d69b}
+.theme-dark .trip-actions>a:not(.trip-go){color:#9fe0cf}
+/* Keep the home action available even when a nearby attraction is suggested. */
+.app-shell>.nearby-alert{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 156px)}
+.app-shell:has(.next-stop-strip)>.nearby-alert{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 222px)}
+.private-trip .trip-today-heading{line-height:1.35}
+.trip-next-simple{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px}
+.trip-next-simple>div:first-child>strong{font-size:1.2rem}
+.trip-next-simple .trip-go{min-height:44px;padding-inline:14px}
+.trip-next-simple .trip-top-controls{display:flex;flex-wrap:wrap;gap:6px;grid-column:1/-1}
+.trip-tools{padding:10px 0;border-bottom:1px solid #87978b50}
+.trip-tools summary{cursor:pointer;font-weight:650}
+.trip-tools[open] summary{margin-bottom:10px}
+.trip-day-heading{margin:4px 0;font:700 1.15rem Georgia,serif}
