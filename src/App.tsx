@@ -1,5 +1,6 @@
 import { PrivateItinerary } from './components/PrivateItinerary';
-import { europeCities, europePOIs } from './data/europe-pois';
+import { europePOIs } from './data/europe-pois';
+import { cityDetails, destinations, detectCity, exploreNext, type Destination as Demo } from './data/destinations';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { TravelMap } from './components/map/TravelMap';
@@ -24,7 +25,6 @@ import { buildTour,bearingArrow,distanceKm,routeDistanceKm,walkingMinutes } from
 import { practicalInfo } from './data/practical-info';
 import { t } from './i18n';
 
-type Demo = 'rome' | 'guatemala' | 'zacapa' | 'boston' | typeof europeCities[number][0];
 type MapFilter = PlaceCategory | 'all';
 type ResumeData={demo:Demo;ids:string[];index:number;minutes:number};
 
@@ -43,8 +43,14 @@ export default function App() {
   const nearbyPOI = useNearbyPOI(gpsAlerts?position:null, allPOIs,gpsRadius);
   useEffect(()=>{localStorage.setItem('smarttravel-gps-alerts',gpsAlerts?'on':'off');localStorage.setItem('smarttravel-gps-radius',String(gpsRadius))},[gpsAlerts,gpsRadius]);
   const [selectedPOI, setSelectedPOI] = useState<POI | null>(null);
-  const [demo, setDemo] = useState<Demo>('rome');
-  const manualDestination = useRef(false);
+  const currentCity = useMemo(() => detectCity(position), [position]);
+  const [viewedCity, setViewedCity] = useState<Demo | null>(null);
+  const demo = viewedCity ?? currentCity ?? 'rome';
+  const [preferredCity, setPreferredCity] = useState(() => localStorage.getItem('smarttravel-explore-next'));
+  const nextCity = exploreNext(currentCity, preferredCity);
+  const cityPicker = useRef<HTMLDialogElement>(null);
+  const [cityPickerOpen, setCityPickerOpen] = useState(false);
+  const [focusLocation, setFocusLocation] = useState(false);
   const [demoFocusKey, setDemoFocusKey] = useState(0);
   const [dismissedNearbyId, setDismissedNearbyId] = useState<string | null>(null);
   const [audioMode, setAudioMode] = useState(false);
@@ -81,16 +87,12 @@ export default function App() {
   useEffect(()=>localStorage.setItem('smarttravel-kid-mode',kidMode?'1':'0'),[kidMode]);
   useEffect(()=>{if(activeTour.length&&tourIndex>=0)localStorage.setItem('smarttravel-active-tour',JSON.stringify({demo,ids:activeTour.map(p=>p.id),index:tourIndex,minutes:tourMinutes}))},[activeTour,tourIndex,demo,tourMinutes]);
 
-  useEffect(() => {
-    if (!position || manualDestination.current) return;
-    const destinations:[Demo,number,number][] = [['rome',41.8986,12.4769],['guatemala',14.6418,-90.5137],['zacapa',14.985,-89.55],['boston',42.3601,-71.0547],...europeCities.map(([id,,, ,lat,lng]):[Demo,number,number]=>[id,lat,lng])];
-    const nearest = destinations.map(([id,lat,lng]) => ({id,d:Math.hypot(position.lat-lat, position.lng-lng)})).sort((a,b)=>a.d-b.d)[0];
-    if (nearest && nearest.d < .65) setDemo(nearest.id);
-  }, [position]);
+  const city = cityDetails(demo);
+  const activePOIs = useMemo(() => demo === 'boston' ? allPOIs.filter(p=>p.id.startsWith('boston-')) : demo === 'guatemala' ? allPOIs.filter(p=>p.id.startsWith('gt-')) : demo === 'zacapa' ? allPOIs.filter(p=>p.id.startsWith('zacapa-')||p.id.startsWith('zx-')) : demo === 'rome' ? allPOIs.filter(p=>p.id.startsWith('rome-')||['colosseum','forum','pantheon','trevi','spanish-steps','navona','castel-sant-angelo','st-peters'].includes(p.id)) : allPOIs.filter(p=>p.id.startsWith(demo+'-')), [allPOIs,demo]);
+  const es = language === 'es';
+  const cityName = (id: Demo) => cityDetails(id)[es ? 'es' : 'en'];
+  const destinationName = demo === 'rome' ? (es ? 'Roma, Italia' : 'Rome, Italy') : city[es ? 'es' : 'en'];
 
-  const europeanCity = europeCities.find(c=>c[0]===demo);
-  const activePOIs = europeanCity ? allPOIs.filter(p=>p.id.startsWith(demo+'-')) : demo === 'boston' ? allPOIs.filter(p=>p.id.startsWith('boston-')) : demo === 'guatemala' ? allPOIs.filter(p=>p.id.startsWith('gt-')) : demo === 'zacapa' ? allPOIs.filter(p=>p.id.startsWith('zacapa-')||p.id.startsWith('zx-')) : allPOIs.filter(p=>p.id.startsWith('rome-')||['colosseum','forum','pantheon','trevi','spanish-steps','navona','castel-sant-angelo','st-peters'].includes(p.id));
-  const destinationName = europeanCity ? europeanCity[language==='es'?2:1] : language==='es' ? (demo==='boston'?'Boston, Massachusetts':demo==='guatemala'?'Ciudad de Guatemala':demo==='zacapa'?'Zacapa, Guatemala':'Roma, Italia') : (demo==='boston'?'Boston, Massachusetts':demo==='guatemala'?'Guatemala City':demo==='zacapa'?'Zacapa, Guatemala':'Rome, Italy');
   const filteredPOIs = useMemo(() => activePOIs.filter(p => mapFilter === 'all' || matchesCategory(p, mapFilter)), [activePOIs, mapFilter]);
   const selectedIndex = selectedPOI ? filteredPOIs.findIndex(p => p.id === selectedPOI.id) : -1;
   const previousPOI = selectedIndex > 0 ? filteredPOIs[selectedIndex - 1] : selectedIndex === 0 && filteredPOIs.length > 1 ? filteredPOIs[filteredPOIs.length - 1] : null;
@@ -99,7 +101,7 @@ export default function App() {
   const tourStops = useMemo(() => buildTour(activePOIs,tourMinutes), [activePOIs,tourMinutes]);
   const routeKm=routeDistanceKm(activeTour.length?activeTour:tourStops);
   const routeWalk=walkingMinutes(routeKm);
-  const info=practicalInfo[demo as keyof typeof practicalInfo] ?? practicalInfo.rome;
+  const info=practicalInfo[demo as keyof typeof practicalInfo];
 
   const openTour = () => { stopNaturalNarration(); setSelectedPOI(null); setShowTour(true); };
 
@@ -127,7 +129,7 @@ export default function App() {
     speakInstantNarration(narrationText(activeTour[next], language), () => undefined, language);
   };
 
-  const resumeTour=()=>{if(!resumeData)return;manualDestination.current=true;const stops=resumeData.ids.map(id=>allPOIs.find(p=>p.id===id)).filter(Boolean) as POI[];if(!stops.length){localStorage.removeItem('smarttravel-active-tour');setResumeData(null);return}const index=Math.min(resumeData.index,stops.length-1);setDemo(resumeData.demo);setTourMinutes(resumeData.minutes);setActiveTour(stops);tourIndexRef.current=index;setTourIndex(index);setSelectedPOI(stops[index]);setResumeData(null);setDemoFocusKey(k=>k+1)};
+  const resumeTour=()=>{if(!resumeData)return;setFocusLocation(false);const stops=resumeData.ids.map(id=>allPOIs.find(p=>p.id===id)).filter(Boolean) as POI[];if(!stops.length){localStorage.removeItem('smarttravel-active-tour');setResumeData(null);return}const index=Math.min(resumeData.index,stops.length-1);setViewedCity(resumeData.demo);setTourMinutes(resumeData.minutes);setActiveTour(stops);tourIndexRef.current=index;setTourIndex(index);setSelectedPOI(stops[index]);setResumeData(null);setDemoFocusKey(k=>k+1)};
   const dismissResume=()=>{localStorage.removeItem('smarttravel-active-tour');setResumeData(null)};
   const nextTourStop=tourIndex>=0?activeTour[Math.min(tourIndex+1,activeTour.length-1)]??null:null;
   const nextDistance=nextTourStop?(position?distanceKm(position,nextTourStop):(activeTour[tourIndex]?distanceKm(activeTour[tourIndex],nextTourStop):0)):0;
@@ -147,27 +149,44 @@ export default function App() {
     speakInstantNarration(narrationText(nearbyPOI, language), () => undefined, language);
   }, [audioMode, nearbyPOI, autoNarratedId, language]);
 
-  const openDemo = (nextDemo: Demo) => {
-    manualDestination.current = true;
+  const openDemo = (nextDemo: Demo | null) => {
+    setFocusLocation(nextDemo === null);
     stopNaturalNarration(); tourIndexRef.current = -1; setTourIndex(-1); setActiveTour([]); localStorage.removeItem('smarttravel-active-tour');
-    setDemo(nextDemo); setMapFilter('all'); setSelectedPOI(null); setShowChat(false); setShowTour(false); setShowSearch(false); setShowExplore(false); setShowCamera(false); setDemoFocusKey(k => k + 1);
+    setViewedCity(nextDemo); setMapFilter('all'); setSelectedPOI(null); setShowChat(false); setShowTour(false); setShowSearch(false); setShowExplore(false); setShowCamera(false); setDemoFocusKey(k => k + 1);
   };
 
   return <main className={'app-shell '+(darkMode?'theme-dark':'')}>
     {showWelcome && <section className="welcome-card"><div className="welcome-icon">✦</div><h1>Smart AI Travel</h1><p>{language==='es'?'Tu guía para explorar a tu ritmo.':'Your guide for exploring at your own pace.'}</p><ul><li>{language==='es'?'Explora Roma, Ciudad de Guatemala y Zacapa.':'Explore Rome, Guatemala City, and Zacapa.'}</li><li>{language==='es'?'Toca un marcador para conocer su historia.':'Tap a marker to discover its story.'}</li><li>{language==='es'?'Pregunta al guía o inicia un tour de 30 minutos.':'Ask the guide or start a 30-minute tour.'}</li></ul><button onClick={()=>{localStorage.setItem('smarttravel-welcomed','1');setShowWelcome(false)}}>{language==='es'?'Comenzar a explorar':'Start exploring'}</button></section>}
-    <TravelMap position={position} onSelectPOI={setSelectedPOI} demo={demo} demoFocusKey={demoFocusKey} focusedPOI={selectedPOI} filteredPOIs={filteredPOIs} activeTour={activeTour} darkMode={darkMode} />
+    <TravelMap focusLocation={focusLocation} position={position} onSelectPOI={setSelectedPOI} demo={demo} demoFocusKey={demoFocusKey} focusedPOI={selectedPOI} filteredPOIs={filteredPOIs} activeTour={activeTour} darkMode={darkMode} />
     {resumeData&&<aside className="resume-banner"><span>{t(language,'resume',{name:t(language,'tourName',{city:destinationName}),n:resumeData.index+1})}</span><button onClick={resumeTour}>{t(language,'resumeAction')}</button><button onClick={dismissResume}>{t(language,'dismiss')}</button></aside>}
     <header className="top-bar" aria-label={t(language,'mapTools')}>
       <button className="icon-button search-button" aria-label={t(language,'search')} onClick={()=>setShowSearch(v=>!v)}>⌕</button><button className="icon-button" aria-label={t(language,'cameraGuide')} onClick={()=>setShowCamera(true)}>📷</button>
-      <div className="location-pill"><span className="eyebrow">{language==='es'?'EXPLORANDO':'EXPLORING'}</span><strong>{destinationName}</strong></div>
+      <div className="location-pill location-pill--with-language">
+        <div className="location-title"><span className="eyebrow">{es?'EXPLORANDO':'EXPLORING'}</span><strong>{destinationName}</strong></div>
+        <div className="header-language" role="group" aria-label={t(language,'guideLanguage')}>
+          <button type="button" lang="en" aria-label="English" aria-pressed={!es} onClick={()=>switchLanguage('en')}>EN</button>
+          <button type="button" lang="es" aria-label="Español" aria-pressed={es} onClick={()=>switchLanguage('es')}>ES</button>
+        </div>
+      </div>
     </header>
-    <div className="walk-pill language-pill" aria-label={t(language,'guideLanguage')}><button className={language==='en'?'active':''} onClick={()=>switchLanguage('en')}>English</button><button className={language==='es'?'active':''} onClick={()=>switchLanguage('es')}>Español</button></div>
-    <nav className="demo-switcher" aria-label={t(language,'demoDestinations')}>
-      <button className={demo==='boston'?'active':''} onClick={()=>openDemo('boston')}>🇺🇸 Boston</button><button className={demo==='rome'?'active':''} onClick={()=>openDemo('rome')}>🏛️ {language==='es'?'Roma':'Rome'}</button>
-      <button className={demo==='guatemala'?'active':''} onClick={()=>openDemo('guatemala')}>🇬🇹 {language==='es'?'Ciudad de Guatemala':'Guatemala City'}</button>
-      <button className={demo==='zacapa'?'active':''} onClick={()=>openDemo('zacapa')}>🌄 Zacapa</button>
-    {europeCities.map(([id,en,es,flag])=><button key={id} className={demo===id?'active':''} onClick={()=>openDemo(id)}>{flag} {language==='es'?es:en}</button>)}
-    <button className="practical-button" aria-label={t(language,'goodToKnow')} onClick={()=>setShowPractical(true)}>ⓘ</button></nav>
+    <nav className="city-switcher" aria-label={es ? 'Destinos' : 'Destinations'}>
+      <button className="city-chip city-chip--current" onClick={()=>openDemo(null)} disabled={!position} aria-current={currentCity !== null && demo === currentCity ? 'location' : undefined}>
+        <span aria-hidden="true">📍</span><span><b>{currentCity ? cityName(currentCity) : (es ? 'Mi ubicación' : 'My location')}</b><small>{currentCity ? (es ? 'Ciudad actual' : 'Current city') : position ? (es ? 'Ver en el mapa' : 'Find me on the map') : (es ? 'Esperando GPS' : 'Waiting for GPS')}</small></span>
+      </button>
+      <button className="city-chip" onClick={()=>openDemo(nextCity)} aria-current={viewedCity === nextCity ? 'location' : undefined}>
+        <span aria-hidden="true">{cityDetails(nextCity).icon}</span><span><b>{cityName(nextCity)}</b><small>{es ? 'Explorar después' : 'Explore next'}</small></span>
+      </button>
+      <button className="city-chip city-chip--more" aria-label={es ? 'Elegir próximo destino' : 'Choose next city'} aria-haspopup="dialog" aria-expanded={cityPickerOpen} onClick={()=>{cityPicker.current?.showModal();setCityPickerOpen(true)}}><span aria-hidden="true">•••</span></button>
+    </nav>
+    <dialog className="city-picker" ref={cityPicker} onClose={()=>setCityPickerOpen(false)} aria-labelledby="city-picker-title">
+      <header><h2 id="city-picker-title">{es ? '¿Qué ciudad quieres explorar?' : 'Where to next?'}</h2><form method="dialog"><button aria-label={es ? 'Cerrar' : 'Close'}>×</button></form></header>
+      <div className="city-picker-list">{destinations.filter(place=>place.id!==currentCity).map(place=>
+        <button key={place.id} onClick={()=>{localStorage.setItem('smarttravel-explore-next',place.id);setPreferredCity(place.id);cityPicker.current?.close()}}>
+          <span aria-hidden="true">{place.icon}</span><span>{cityName(place.id)}{place.id==='madrid' && <small>{es ? 'Solo mapa' : 'Map only'}</small>}</span>
+          {nextCity===place.id && <><span aria-hidden="true">✓</span><span className="sr-only">{es ? 'Seleccionada' : 'Selected'}</span></>}
+        </button>
+      )}</div>
+    </dialog>
     <aside className="category-rail" aria-label={language === 'es' ? 'Filtros del mapa' : 'Map filters'}>
       <button className={mapFilter==='history'?'active':''} onClick={()=>setMapFilter('history')} title={language==='es'?'Historia':'History'}><span>🏛️</span><small>{language==='es'?'Historia':'History'}</small></button>
       <button className={mapFilter==='food'?'active':''} onClick={()=>setMapFilter('food')} title={language==='es'?'Comida local':'Local food'}><span>🍲</span><small>{language==='es'?'Comida':'Food'}</small></button>
@@ -190,7 +209,7 @@ export default function App() {
         <button onClick={()=>setShowExplore(true)}>📍 <strong>{language==='es'?'Explorar':'Explore'}</strong></button>
         <button className="more-button" onClick={()=>{setShowVoiceMenu(false);setShowMoreMenu(v=>!v)}}>•••</button>
       </div>
-      <div className={`quick-more-menu ${showMoreMenu?'open':''}`}><button onClick={()=>{setShowGpsSettings(true);setShowMoreMenu(false)}}>📍 {language==='es'?'Alertas GPS':'GPS alerts'}</button><button onClick={()=>{setShowChat(true);setShowMoreMenu(false)}}>✦ {language==='es'?'Pregúntame':'Ask Me'}</button>
+      <div className={`quick-more-menu ${showMoreMenu?'open':''}`}>{info&&<button onClick={()=>{setShowPractical(true);setShowMoreMenu(false)}}>ⓘ {t(language,'goodToKnow')}</button>}<button onClick={()=>{setShowGpsSettings(true);setShowMoreMenu(false)}}>📍 {language==='es'?'Alertas GPS':'GPS alerts'}</button><button onClick={()=>{setShowChat(true);setShowMoreMenu(false)}}>✦ {language==='es'?'Pregúntame':'Ask Me'}</button>
         <button onClick={()=>{setChatPrompt(language==='es'?'Cuéntame una historia sobre este lugar.':'Tell me a story about this place.');setShowChat(true);setShowMoreMenu(false)}}>📖 {language==='es'?'Cuéntame una historia':'Tell me a story'}</button>
         <button onClick={()=>setDarkMode(v=>!v)}>◐ {t(language,'darkMode')}: {darkMode?t(language,'yes'):t(language,'no')}</button><button onClick={()=>setKidMode(v=>!v)}>🧒 {t(language,'kidMode')}: {kidMode?t(language,'yes'):t(language,'no')}</button><button onClick={()=>{setShowCamera(true);setShowMoreMenu(false)}}>📷 {t(language,'cameraAI')}</button>
       </div>
@@ -199,12 +218,12 @@ export default function App() {
     {tourIndex>=0&&nextTourStop&&!showTour&&<aside className="next-stop-strip"><b>{arrow}</b><div><small>{t(language,'nextStop')} · {nextDistance.toFixed(1)} km · {t(language,'routeInfo')}: {routeKm.toFixed(1)} km · {t(language,'walkTime',{n:routeWalk})}</small><strong>{language==='es'?(nextTourStop.nameEs??nextTourStop.name):nextTourStop.name}</strong></div><button onClick={()=>setSelectedPOI(nextTourStop)}>{t(language,'details')}</button></aside>}
     {showGpsSettings&&<section className="practical-panel itinerary-panel"><header><h2>{language==='es'?'Alertas GPS':'GPS alerts'}</h2><button onClick={()=>setShowGpsSettings(false)}>×</button></header><div className="practical-body"><label><input type="checkbox" checked={gpsAlerts} onChange={e=>setGpsAlerts(e.target.checked)}/> {language==='es'?'Activar alertas cercanas':'Enable nearby attraction alerts'}</label><p>{language==='es'?'Distancia':'Alert distance'}</p><select value={gpsRadius} onChange={e=>setGpsRadius(Number(e.target.value))}>{[50,100,200,300].map(n=><option key={n} value={n}>{n} m</option>)}</select><p>{position?(language==='es'?'Precisión GPS: ':'GPS accuracy: ')+Math.round(position.accuracy)+' m':(language==='es'?'GPS no disponible':'GPS unavailable')}</p><p>{language==='es'?'Mantén la aplicación abierta. Las alertas requieren una precisión de 100 m o mejor.':'Keep the app open. Alerts require GPS accuracy of 100 m or better. Vibration depends on your device; Apple Watch proximity alerts are not supported.'}</p></div></section>}
     {showItinerary&&<PrivateItinerary onClose={()=>setShowItinerary(false)} position={position} language={language}/>}
-    <div className={`app-signature ${(selectedPOI||showChat||showTour||showExplore||showCamera||showPractical)?'panel-open':''}`}><span>Smart AI Travel by Franklim Herwing</span><span>{import.meta.env.MODE==='itinerary-preview'?'v0.15.6 preview':'v0.15.6'}</span></div>
+    <div className={`app-signature ${(selectedPOI||showChat||showTour||showExplore||showCamera||showPractical)?'panel-open':''}`}><span>Smart AI Travel by Franklim Herwing</span><span>{import.meta.env.MODE==='itinerary-preview'?'v0.15.7 preview':'v0.15.7'}</span></div>
     <AnimatePresence>{showExplore && <ExplorePanel pois={activePOIs} savedIds={savedIds} hasGps={!!position} destinationName={destinationName} language={language} onClose={()=>setShowExplore(false)} onSelect={p=>{setSelectedPOI(p);setShowExplore(false)}} />}</AnimatePresence>
-    <AnimatePresence>{showPractical&&<motion.section className="practical-panel" initial={{y:'100%'}} animate={{y:0}} exit={{y:'100%'}}><header><div><small>{destinationName}</small><h2>{t(language,'goodToKnow')}</h2></div><button onClick={()=>setShowPractical(false)}>×</button></header><div className="practical-body"><p><b>☎ {t(language,'emergency')}:</b> {info.emergency}</p><p><b>⚕ {t(language,'health')}:</b> {language==='es'?info.health.es:info.health.en}</p><p><b>☕ {t(language,'comfort')}:</b> {language==='es'?info.comfort.es:info.comfort.en}</p></div></motion.section>}</AnimatePresence>
+    <AnimatePresence>{showPractical&&info&&<motion.section className="practical-panel" initial={{y:'100%'}} animate={{y:0}} exit={{y:'100%'}}><header><div><small>{destinationName}</small><h2>{t(language,'goodToKnow')}</h2></div><button onClick={()=>setShowPractical(false)}>×</button></header><div className="practical-body"><p><b>☎ {t(language,'emergency')}:</b> {info.emergency}</p><p><b>⚕ {t(language,'health')}:</b> {language==='es'?info.health.es:info.health.en}</p><p><b>☕ {t(language,'comfort')}:</b> {language==='es'?info.comfort.es:info.comfort.en}</p></div></motion.section>}</AnimatePresence>
     <AnimatePresence>{showCamera && <CameraGuide language={language} onClose={()=>setShowCamera(false)} />}</AnimatePresence>
     <AnimatePresence>{selectedPOI && !showChat && <POIBottomSheet poi={selectedPOI} position={position} nextPOI={tourIndex>=0 ? activeTour[tourIndex+1] ?? null : nextPOI} previousPOI={tourIndex>=0 ? activeTour[tourIndex-1] ?? null : previousPOI} destinationName={destinationName} saved={savedIds.includes(selectedPOI.id)} onToggleSaved={()=>setSavedIds(ids=>ids.includes(selectedPOI.id)?ids.filter(id=>id!==selectedPOI.id):[...ids,selectedPOI.id])} onAskAI={()=>setShowChat(true)} onNextPOI={()=>tourIndex >= 0 ? advanceTour() : nextPOI&&setSelectedPOI(nextPOI)} onPreviousPOI={()=>{if (tourIndex > 0) { const prior=tourIndex-1; tourIndexRef.current=prior; setTourIndex(prior); setSelectedPOI(activeTour[prior]); stopNaturalNarration(); speakInstantNarration(narrationText(activeTour[prior],language),()=>undefined,language); } else if (tourIndex < 0 && previousPOI) setSelectedPOI(previousPOI);}} onClose={()=>{stopNaturalNarration();setSelectedPOI(null)}} tourActive={tourIndex >= 0} language={language} kidMode={kidMode} />}</AnimatePresence>
     <AnimatePresence>{showChat && <GuideChat language={language} initialPrompt={chatPrompt} kidMode={kidMode} context={{destination:destinationName,poiName:selectedPOI?.name,poiSummary:selectedPOI?.longDescription,latitude:position?.lat,longitude:position?.lng,language}} onClose={()=>{setShowChat(false);setChatPrompt('')}} />}</AnimatePresence>
-    <AnimatePresence>{showTour && <TourOverview stops={tourStops} language={language} minutes={tourMinutes} onMinutes={setTourMinutes} elevation={info.elevation} onClose={()=>setShowTour(false)} onStart={startTour} />}</AnimatePresence>
+    <AnimatePresence>{showTour && <TourOverview stops={tourStops} language={language} minutes={tourMinutes} onMinutes={setTourMinutes} elevation={info?.elevation ?? ''} onClose={()=>setShowTour(false)} onStart={startTour} />}</AnimatePresence>
   </main>;
 }

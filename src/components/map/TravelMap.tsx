@@ -1,4 +1,5 @@
 import { europeCities, europePOIs } from '../../data/europe-pois';
+import { destinations, type Destination as Demo } from '../../data/destinations';
 import { Circle,CircleMarker,MapContainer,Marker,Polyline,TileLayer,Tooltip,useMap,useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
 import { useEffect,useRef,useState } from 'react';
@@ -9,10 +10,25 @@ import { zacapaExtraPOIs } from '../../data/zacapa-extra-pois';
 import { romeExpansionPOIs,guatemalaExpansionPOIs,zacapaExpansionPOIs } from '../../data/expansion-pois';
 import type { UserPosition } from '../../hooks/useGeolocation';
 import type { POI } from '../../types/poi';
-type Demo='rome'|'guatemala'|'zacapa'|'boston'|typeof europeCities[number][0];
-const CENTERS:Record<string,{center:[number,number],zoom:number}>={boston:{center:[42.3601,-71.0547],zoom:15},rome:{center:[41.8986,12.4769],zoom:14},guatemala:{center:[14.6418,-90.5137],zoom:13},zacapa:{center:[14.985,-89.55],zoom:12}};
+const CENTERS = Object.fromEntries(destinations.map(({id,lat,lng})=>[id,{center:[lat,lng] as [number,number],zoom:id==='algarve'?10:id==='boston'?15:id==='zacapa'?12:14}]));
 const icon=(p:POI)=>L.divIcon({className:'poi-marker poi-marker--compact',html:'<span aria-hidden="true">'+p.emoji+'</span><span class="sr-only">'+p.name+'</span>',iconSize:[30,30],iconAnchor:[15,15]});
-for(const [id,,,,lat,lng] of europeCities) CENTERS[id]={center:[lat,lng],zoom:id==='algarve'?10:14};
-function Motion({position,demo,demoFocusKey,focusedPOI}:{position:UserPosition|null;demo:Demo;demoFocusKey:number;focusedPOI:POI|null}){const map=useMap();const gps=useRef(false);useEffect(()=>{if(position&&demoFocusKey===0&&!gps.current){gps.current=true;map.flyTo([position.lat,position.lng],Math.max(map.getZoom(),15),{duration:1.2})}},[position,map,demoFocusKey]);useEffect(()=>{if(demoFocusKey>0){const d=CENTERS[demo];map.flyTo(d.center,d.zoom,{duration:1.2})}},[demo,demoFocusKey,map]);useEffect(()=>{if(focusedPOI)map.flyTo([focusedPOI.lat,focusedPOI.lng],16,{duration:.8})},[focusedPOI,map]);return null}
+function Motion({position,demo,demoFocusKey,focusLocation,focusedPOI}:{position:UserPosition|null;demo:Demo;demoFocusKey:number;focusLocation:boolean;focusedPOI:POI|null}){
+  const map=useMap();
+  const lastFocus=useRef(-1);
+  const didInitialGps=useRef(false);
+  useEffect(()=>{
+    if (demoFocusKey===0 && position && !didInitialGps.current){
+      didInitialGps.current=true;
+      map.flyTo([position.lat,position.lng],15,{duration:1.2});
+      return;
+    }
+    if (demoFocusKey<=0 || demoFocusKey===lastFocus.current) return;
+    lastFocus.current=demoFocusKey;
+    if (focusLocation && position) map.flyTo([position.lat,position.lng],15,{duration:1.2});
+    else { const destination=CENTERS[demo]; if (destination) map.flyTo(destination.center,destination.zoom,{duration:1.2}); }
+  },[position,map,demo,demoFocusKey,focusLocation]);
+  useEffect(()=>{if(focusedPOI)map.flyTo([focusedPOI.lat,focusedPOI.lng],16,{duration:.8})},[focusedPOI,map]);
+  return null;
+}
 function TileStatus({setLoading}:{setLoading:(v:boolean)=>void}){useMapEvents({movestart:()=>setLoading(true),moveend:()=>setLoading(false),zoomstart:()=>setLoading(true),zoomend:()=>setLoading(false)});return null}
-export function TravelMap({position,onSelectPOI,demo,demoFocusKey,focusedPOI,filteredPOIs,activeTour=[],darkMode=false}:{position:UserPosition|null;onSelectPOI:(p:POI)=>void;demo:Demo;demoFocusKey:number;focusedPOI:POI|null;filteredPOIs?:POI[];activeTour?:POI[];darkMode?:boolean}){const [loading,setLoading]=useState(false);const defaults=europeCities.some(c=>c[0]===demo)?europePOIs.filter(p=>p.id.startsWith(demo+'-')):demo==='boston'?bostonPOIs:demo==='guatemala'?[...guatemalaCityPOIs,...guatemalaExpansionPOIs]:demo==='zacapa'?[...zacapaPOIs,...zacapaExtraPOIs,...zacapaExpansionPOIs]:[...romePOIs,...romeExpansionPOIs];const pois=filteredPOIs??defaults;return <><MapContainer center={CENTERS.rome.center} zoom={14} zoomControl={false} attributionControl className={'travel-map '+(darkMode?'map-dark':'')}><TileLayer keepBuffer={4} attribution='&copy; OpenStreetMap contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"/>{activeTour.length>1&&<Polyline positions={activeTour.map(p=>[p.lat,p.lng] as [number,number])} pathOptions={{weight:5,opacity:.8,dashArray:'10 7'}}/>}{pois.map(p=><Marker key={p.id} position={[p.lat,p.lng]} icon={icon(p)} title={p.name} alt={p.name} eventHandlers={{click:()=>onSelectPOI(p)}}><Tooltip direction="bottom" offset={[0,12]} permanent={false}>{p.name}</Tooltip></Marker>)}{position&&<><Circle center={[position.lat,position.lng]} radius={position.accuracy}/><CircleMarker center={[position.lat,position.lng]} radius={8}/></>}<Motion position={position} demo={demo} demoFocusKey={demoFocusKey} focusedPOI={focusedPOI}/><TileStatus setLoading={setLoading}/></MapContainer>{loading&&<div className="map-loading" aria-label="Loading map"><span/></div>}</>}
+export function TravelMap({position,focusLocation=false,onSelectPOI,demo,demoFocusKey,focusedPOI,filteredPOIs,activeTour=[],darkMode=false}:{position:UserPosition|null;focusLocation?:boolean;onSelectPOI:(p:POI)=>void;demo:Demo;demoFocusKey:number;focusedPOI:POI|null;filteredPOIs?:POI[];activeTour?:POI[];darkMode?:boolean}){const [loading,setLoading]=useState(false);const defaults=europeCities.some(c=>c[0]===demo)?europePOIs.filter(p=>p.id.startsWith(demo+'-')):demo==='boston'?bostonPOIs:demo==='guatemala'?[...guatemalaCityPOIs,...guatemalaExpansionPOIs]:demo==='zacapa'?[...zacapaPOIs,...zacapaExtraPOIs,...zacapaExpansionPOIs]:[...romePOIs,...romeExpansionPOIs];const pois=filteredPOIs??defaults;return <><MapContainer center={CENTERS.rome.center} zoom={14} zoomControl={false} attributionControl className={'travel-map '+(darkMode?'map-dark':'')}><TileLayer keepBuffer={4} attribution='&copy; OpenStreetMap contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"/>{activeTour.length>1&&<Polyline positions={activeTour.map(p=>[p.lat,p.lng] as [number,number])} pathOptions={{weight:5,opacity:.8,dashArray:'10 7'}}/>}{pois.map(p=><Marker key={p.id} position={[p.lat,p.lng]} icon={icon(p)} title={p.name} alt={p.name} eventHandlers={{click:()=>onSelectPOI(p)}}><Tooltip direction="bottom" offset={[0,12]} permanent={false}>{p.name}</Tooltip></Marker>)}{position&&<><Circle center={[position.lat,position.lng]} radius={position.accuracy}/><CircleMarker center={[position.lat,position.lng]} radius={8}/></>}<Motion focusLocation={focusLocation} position={position} demo={demo} demoFocusKey={demoFocusKey} focusedPOI={focusedPOI}/><TileStatus setLoading={setLoading}/></MapContainer>{loading&&<div className="map-loading" aria-label="Loading map"><span/></div>}</>}
