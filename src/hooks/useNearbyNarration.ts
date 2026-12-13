@@ -2,28 +2,32 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { getNarrationProgress, resumeNaturalNarration, speakInstantNarration } from '../services/naturalTTS';
 import type { POI } from '../types/poi';
 import { KM_PER_MILE } from '../utils/nearbyAttractions';
+import { nearbySpeechChunks, nearbyStory } from '../utils/nearbyStory';
 import { distanceKm } from '../utils/tour';
 import type { UserPosition } from './useGeolocation';
 
 const speeds = [0.75, 1, 1.25, 1.5];
 const speedKey = 'smarttravel-nearby-speech-rate';
 
-function closestUnheard(places: POI[], position: UserPosition, heard: Set<string>) {
-  let closest: POI | undefined;
+type NearbyStory = { place: POI; chunks: string[]; language: string; index: number };
+
+function closestUnheard(places: POI[], position: UserPosition, heard: Set<string>, language: string) {
+  let closest: NearbyStory | undefined;
   let limit = 3 * KM_PER_MILE;
   for (const place of places) {
     if (heard.has(place.id)) continue;
     const distance = distanceKm(position, place);
     if (distance > limit || (closest && distance === limit)) continue;
-    closest = place;
+    const story = nearbyStory(place, language);
+    if (!story) continue;
+    closest = { place, chunks: nearbySpeechChunks(story), language, index: 0 };
     limit = distance;
   }
   return closest;
 }
 
 export function useNearbyNarration(
-  places: POI[], position: UserPosition | null, language: string,
-  story: (place: POI, language: string) => string, blocked: boolean,
+  places: POI[], position: UserPosition | null, language: string, blocked: boolean,
 ) {
   const [enabled, setEnabled] = useState(false);
   const started = useRef(false);
@@ -36,7 +40,8 @@ export function useNearbyNarration(
     return speeds.includes(saved) ? saved : 1;
   });
   const playbackRate = useRef(rate);
-  const playback = useRef<{ place: POI; text: string; language: string } | null>(null);
+  const selectedRate = useRef(rate);
+  const playback = useRef<NearbyStory | null>(null);
 
   const stop = useCallback(() => {
     started.current = false;
@@ -48,12 +53,17 @@ export function useNearbyNarration(
     setFailed(false);
   }, []);
 
-  const speak = useCallback((next: NonNullable<typeof playback.current>, speed: number, progress = 0) => {
+  const speak = useCallback(function playChunk(next: NearbyStory, speed: number, progress = 0) {
     playback.current = next;
     playbackRate.current = speed;
     setCurrent(next.place);
-    cancel.current = speakInstantNarration(next.text, () => {
-      if (!started.current) return;
+    cancel.current = speakInstantNarration(next.chunks[next.index], () => {
+      if (!started.current || playback.current !== next) return;
+      const index = next.index + 1;
+      if (index < next.chunks.length) {
+        playChunk({ ...next, index }, selectedRate.current);
+        return;
+      }
       heard.current.add(next.place.id);
       playback.current = null;
       setCurrent(null);
@@ -65,9 +75,9 @@ export function useNearbyNarration(
 
   const advance = useCallback(() => {
     if (!started.current || playback.current || !position || blocked) return;
-    const next = closestUnheard(places, position, heard.current);
-    if (next) speak({ place: next, text: story(next, language), language }, rate);
-  }, [blocked, language, places, position, rate, speak, story]);
+    const next = closestUnheard(places, position, heard.current, language);
+    if (next) speak(next, selectedRate.current);
+  }, [blocked, language, places, position, speak]);
 
   useEffect(() => {
     if (blocked && enabled) stop();
@@ -92,6 +102,7 @@ export function useNearbyNarration(
 
   function changeRate(paused: boolean) {
     const next = speeds[(speeds.indexOf(rate) + 1) % speeds.length];
+    selectedRate.current = next;
     localStorage.setItem(speedKey, String(next));
     setRate(next);
     if (!paused && playback.current) speak(playback.current, next, getNarrationProgress());

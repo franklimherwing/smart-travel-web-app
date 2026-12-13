@@ -55,7 +55,7 @@ export function getNarrationProgress() { return currentProgress; }
 export function speakInstantNarration(text:string,onEnd:()=>void,language=localStorage.getItem('smarttravel-language')||'en',startProgress=0,onError?:()=>void, rate?:number) {
   speechToken += 1;
   const token = speechToken;
-  window.speechSynthesis?.cancel();
+  if (rate === undefined || narrationActive) window.speechSynthesis?.cancel();
   if (!('speechSynthesis' in window)) { announce(); onError?.(); onEnd(); return; }
 
   const safeProgress = Math.max(0, Math.min(.96, startProgress));
@@ -109,6 +109,6 @@ export function speakInstantNarration(text:string,onEnd:()=>void,language=localS
     onError?.();
     onEnd();
   };
-  try { window.speechSynthesis.resume(); window.speechSynthesis.speak(utterance); } catch { clearTimeout(startupTimeout); stopNaturalNarration(); onError?.(); onEnd(); }
+  try { if (window.speechSynthesis.paused) window.speechSynthesis.resume(); window.speechSynthesis.speak(utterance); } catch { clearTimeout(startupTimeout); stopNaturalNarration(); onError?.(); onEnd(); }
   return () => { if (token === speechToken) stopNaturalNarration(); };
 }

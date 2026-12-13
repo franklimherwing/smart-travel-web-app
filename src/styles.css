@@ -1303,3 +1303,10 @@ button:active { transform: scale(.96); }
   cursor: pointer;
 }
 .nearby-player-actions button:disabled { opacity: .5; }
+
+.ai-dock:has(.quick-more-menu.open) { z-index: 1100; }
+.quick-more-menu.open {
+  max-height: min(420px, 52dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}

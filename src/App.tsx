@@ -52,13 +52,6 @@ function landmarkCard(poi:POI,language:Lang):DayCard{
     photo:poi.imageUrl??null,note,oldIds:[]};
 }
 
-function nearbyStory(place: POI, language: string) {
-  const spanish = language === 'es';
-  const name = spanish ? place.nameEs ?? place.name : place.name;
-  const story = spanish ? place.longDescriptionEs ?? place.longDescription : place.longDescription;
-  return `${spanish ? 'Cerca de ti' : 'Nearby'}: ${name}. ${story}`;
-}
-
 type ResumeData={demo:Demo;ids:string[];index:number;minutes:number};
 
 function narrationText(poi: POI, language:string) {
@@ -101,6 +94,26 @@ export default function App() {
   const [showExplore, setShowExplore] = useState(false);
   const [showCamera, setShowCamera] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
+  const moreButton = useRef<HTMLButtonElement>(null);
+  const moreMenu = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!showMoreMenu) return;
+    function closeOutside(event: PointerEvent) {
+      if (!(event.target instanceof Node)) return;
+      if (!moreButton.current?.contains(event.target) && !moreMenu.current?.contains(event.target)) setShowMoreMenu(false);
+    }
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return;
+      setShowMoreMenu(false);
+      moreButton.current?.focus();
+    }
+    document.addEventListener('pointerdown', closeOutside, true);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside, true);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [showMoreMenu]);
   const [chatPrompt, setChatPrompt] = useState('');
   const [showWelcome, setShowWelcome] = useState(() => localStorage.getItem('smarttravel-welcomed') !== '1');
   const [mapFilter, setMapFilter] = useState<PlaceCategory[]>(mapCategories);
@@ -162,7 +175,7 @@ export default function App() {
 
   const narrationPlaces=useMemo(()=>[...new Map([...allPOIs,...activePOIs].map(p=>[p.id,p])).values()],[allPOIs,activePOIs]);
   const nearbyBlocked = !!(showItinerary || placeWalk || selectedPOI || showTour || showExplore || showCamera || showChat || showPractical || showGpsSettings);
-  const nearby = useNearbyNarration(narrationPlaces, error ? null : position, language, nearbyStory, nearbyBlocked);
+  const nearby = useNearbyNarration(narrationPlaces, error ? null : position, language, nearbyBlocked);
   const tourPOIs=lookupTarget?activePOIs:curatedPOIs;
   const tourStops = useMemo(() => buildTour(tourPOIs,tourMinutes), [tourPOIs,tourMinutes]);
   const routeKm=routeDistanceKm(activeTour.length?activeTour:tourStops);
@@ -281,13 +294,13 @@ export default function App() {
             nearby.start();
           }
         }}><TravelIcon name="headphones"/> <strong>{es?'Cerca de mí':'Near Me'}</strong></button>
-        <button className="more-button" aria-label={es?'Más opciones':'More app options'} onClick={()=>{setShowMoreMenu(v=>!v)}}><TravelIcon name="more"/></button>
+        <button ref={moreButton} className="more-button" aria-expanded={showMoreMenu} aria-controls="quick-more-menu" aria-label={es?'Más opciones':'More app options'} onClick={()=>{setShowMoreMenu(v=>!v)}}><TravelIcon name="more"/></button>
       </div>
-      <div className={`quick-more-menu ${showMoreMenu?'open':''}`}>
+      <div ref={moreMenu} id="quick-more-menu" className={`quick-more-menu ${showMoreMenu?'open':''}`}>
         <button onClick={()=>{setShowExplore(true);setShowMoreMenu(false)}}><TravelIcon name="pin"/> {es?'Explorar':'Explore'}</button>
         {info&&<button onClick={()=>{setShowPractical(true);setShowMoreMenu(false)}}><TravelIcon name="info"/> {t(language,'goodToKnow')}</button>}<button onClick={()=>{setShowGpsSettings(true);setShowMoreMenu(false)}}><TravelIcon name="pin"/> {language==='es'?'Alertas GPS':'GPS alerts'}</button><button onClick={()=>{setShowChat(true);setShowMoreMenu(false)}}><TravelIcon name="spark"/> {language==='es'?'Pregúntame':'Ask Me'}</button>
         <button onClick={()=>{setChatPrompt(language==='es'?'Cuéntame una historia sobre este lugar.':'Tell me a story about this place.');setShowChat(true);setShowMoreMenu(false)}}><TravelIcon name="book"/> {language==='es'?'Cuéntame una historia':'Tell me a story'}</button>
-        <button onClick={()=>setDarkMode(v=>!v)}><TravelIcon name="moon"/> {t(language,'darkMode')}: {darkMode?t(language,'yes'):t(language,'no')}</button><button onClick={()=>setKidMode(v=>!v)}><TravelIcon name="child"/> {t(language,'kidMode')}: {kidMode?t(language,'yes'):t(language,'no')}</button><button onClick={()=>{setShowCamera(true);setShowMoreMenu(false)}}><TravelIcon name="camera"/> {t(language,'cameraAI')}</button>
+        <button onClick={()=>{setDarkMode(v=>!v);setShowMoreMenu(false)}}><TravelIcon name="moon"/> {t(language,'darkMode')}: {darkMode?t(language,'yes'):t(language,'no')}</button><button onClick={()=>{setKidMode(v=>!v);setShowMoreMenu(false)}}><TravelIcon name="child"/> {t(language,'kidMode')}: {kidMode?t(language,'yes'):t(language,'no')}</button><button onClick={()=>{setShowCamera(true);setShowMoreMenu(false)}}><TravelIcon name="camera"/> {t(language,'cameraAI')}</button>
       </div>
     </section>}
     {!nearbyBlocked && (nearby.enabled || nearby.failed) && <section className="nearby-player" aria-label={es ? 'Audio cercano' : 'Nearby audio'}>
@@ -309,7 +322,7 @@ export default function App() {
     {tourIndex>=0&&nextTourStop&&!showTour&&<aside className="next-stop-strip"><b>{arrow}</b><div><small>{t(language,'nextStop')} · {nextDistance.toFixed(1)} km · {t(language,'routeInfo')}: {routeKm.toFixed(1)} km · {t(language,'walkTime',{n:routeWalk})}</small><strong>{language==='es'?(nextTourStop.nameEs??nextTourStop.name):nextTourStop.name}</strong></div><button onClick={()=>setSelectedPOI(nextTourStop)}>{t(language,'details')}</button></aside>}
     {showGpsSettings&&<section className="practical-panel itinerary-panel"><header><h2>{language==='es'?'Alertas GPS':'GPS alerts'}</h2><button className="app-close" aria-label={es ? 'Cerrar' : 'Close'} onClick={()=>setShowGpsSettings(false)}><TravelIcon name="close"/></button></header><div className="practical-body"><label><input type="checkbox" checked={gpsAlerts} onChange={e=>setGpsAlerts(e.target.checked)}/> {language==='es'?'Activar alertas cercanas':'Enable nearby attraction alerts'}</label><p>{language==='es'?'Distancia':'Alert distance'}</p><select value={gpsRadius} onChange={e=>setGpsRadius(Number(e.target.value))}>{[50,100,200,300].map(n=><option key={n} value={n}>{n} m</option>)}</select><p>{position?(language==='es'?'Precisión GPS: ':'GPS accuracy: ')+Math.round(position.accuracy)+' m':(language==='es'?'GPS no disponible':'GPS unavailable')}</p><p>{language==='es'?'Mantén la aplicación abierta. Las alertas requieren una precisión de 100 m o mejor.':'Keep the app open. Alerts require GPS accuracy of 100 m or better. Vibration depends on your device; Apple Watch proximity alerts are not supported.'}</p></div></section>}
     {showItinerary&&<PrivateItinerary onClose={()=>setShowItinerary(false)} position={position} locationError={error} language={language} narrationPlaces={narrationPlaces} markerStyle={locationMarker}/>}
-    <div className={`app-signature ${(selectedPOI||showChat||showTour||showExplore||showCamera||showPractical)?'panel-open':''}`}><span>Smart AI Travel by Franklim Herwing</span><span>{import.meta.env.MODE==='itinerary-preview'?'v0.16.5 preview':'v0.16.5'}</span></div>
+    <div className={`app-signature ${(selectedPOI||showChat||showTour||showExplore||showCamera||showPractical)?'panel-open':''}`}><span>Smart AI Travel by Franklim Herwing</span><span>{import.meta.env.MODE==='itinerary-preview'?'v0.16.6 preview':'v0.16.6'}</span></div>
     <AnimatePresence>{showExplore && <ExplorePanel pois={nearbyDiscovery.center?nearbyDiscovery.places.all:activePOIs} nearby={nearbyDiscovery.center?{center:nearbyDiscovery.center,enabled:nearbyDiscovery.enabled,status:nearbyDiscovery.status,extraCount:nearbyDiscovery.places.extra.length,update:nearbyDiscovery.update,retry:nearbyDiscovery.retry}:undefined} savedIds={savedIds} hasGps={!!position&&!error&&!viewedCity&&!viewedPlace} exploringOtherPlace={!!(viewedCity||viewedPlace)} destinationName={destinationName} language={language} onClose={()=>setShowExplore(false)} onSelect={p=>{setSelectedPOI(p);setShowExplore(false)}} />}</AnimatePresence>
     <AnimatePresence>{showPractical&&info&&<motion.section className="practical-panel" initial={{y:'100%'}} animate={{y:0}} exit={{y:'100%'}}><header><div><small>{destinationName}</small><h2>{t(language,'goodToKnow')}</h2></div><button className="app-close" aria-label={es ? 'Cerrar' : 'Close'} onClick={()=>setShowPractical(false)}><TravelIcon name="close"/></button></header><div className="practical-body"><p><b>☎ {t(language,'emergency')}:</b> {info.emergency}</p><p><b>⚕ {t(language,'health')}:</b> {language==='es'?info.health.es:info.health.en}</p><p><b>☕ {t(language,'comfort')}:</b> {language==='es'?info.comfort.es:info.comfort.en}</p></div></motion.section>}</AnimatePresence>
     <AnimatePresence>{showCamera && <CameraGuide language={language} onClose={()=>setShowCamera(false)} />}</AnimatePresence>
