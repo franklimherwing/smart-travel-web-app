@@ -4,12 +4,13 @@ import { TravelIcon } from './TravelIcon';
 import { readLocal, restoreValue, saveValue } from '../utils/tripStorage';
 import { OfflineStatus } from './OfflineStatus';
 import { Itinerary as GuideItinerary } from './Itinerary';
-import { defaultDay, distanceMeters, icsForStop, localDay, maps, parseTrip } from '../utils/privateTrip';
+import { defaultDay, distanceMeters, icsForStop, localDay, parseTrip } from '../utils/privateTrip';
 import { displayPrice, makeCards, priceTotals, walkMetrics, type DayCard, type Lang } from '../utils/dayCards';
 import { primeWalkAudio } from './walk/useWalkAudio';
 import { fetchWalk } from '../utils/walkingRoute';
 import type { UserPosition } from '../hooks/useGeolocation';
 import type { POI } from '../types/poi';
+import { WalkDirectionsPicker } from './walk/WalkDirectionsPicker';
 import type { MarkerStyle } from './map/LocationMarker';
 const GuidedWalk=lazy(()=>import('./walk/GuidedWalk').then(m=>({default:m.GuidedWalk})));
 const STORAGE='smarttravel-private-trip-v1', OLD='smarttravel-private-arrivals-v1';
@@ -34,17 +35,11 @@ export function PrivateItinerary({onClose,position,locationError,language,narrat
  const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[savingRoutes,setSavingRoutes]=useState(false);
  const [chosen,setChosen]=useState<string|null>(null),[now,setNow]=useState(Date.now),[notice,setNotice]=useState(''),[legacy,setLegacy]=useState(false);
  const [choice,setChoice]=useState<DayCard|null>(null);
- const chooser=useRef<HTMLDialogElement>(null);
  const [open,setOpen]=useState<string|null>(null),[guided,setGuided]=useState<string|null>(null),[launch,setLaunch]=useState(0);
  const [visited,setVisited]=useState<Checks>({}),[visitTrip,setVisitTrip]=useState('');
  const visits=useRef<Checks>({}),routeAbort=useRef<AbortController|null>(null);
  const day=trip?(trip.days.find(d=>d.date===chosen)??defaultDay(trip.days,now)):null;
  const cards=useMemo(()=>day?makeCards(day,lang):[],[day,lang]);
- const mapLabels={en:['Walking directions','Walk in Smart Travel','Open Apple Maps'],es:['Indicaciones a pie','Caminar en Smart Travel','Abrir Mapas de Apple'],pt:['Direções a pé','Caminhar no Smart Travel','Abrir Mapas da Apple']}[lang];
- useEffect(()=>{
-   if(choice&&!chooser.current?.open)chooser.current?.showModal();
-   if(!choice&&chooser.current?.open)chooser.current.close();
- },[choice]);
  const selected=cards.find(c=>c.id===guided);
  const next=selected?cards.slice(cards.indexOf(selected)+1).find(c=>c.place.coordinates)??null:null;
  const present=position&&!locationError&&position.accuracy<=120?position:null;
@@ -187,14 +182,7 @@ export function PrivateItinerary({onClose,position,locationError,language,narrat
          <OfflineStatus/><button className="trip-secondary" disabled={saving} onClick={()=>{void removeTrip()}}>{l.remove}</button>
        </details>
        {day.note&&<details className="trip-tools"><summary>{l.notes}</summary><p>{day.note}</p></details>}
-       <dialog className="walk-chooser" ref={chooser} onClose={()=>setChoice(null)} aria-labelledby="walk-chooser-title">
-         <header><div><h2 id="walk-chooser-title">{mapLabels[0]}</h2><p>{choice?.place.name}</p></div><button className="app-close" aria-label={l.close} onClick={()=>setChoice(null)}><TravelIcon name="close"/></button></header>
-         {choice&&<div className="walk-chooser-options">
-           <button onClick={()=>{setChoice(null);showWalk(choice)}}><TravelIcon name="pin"/>{mapLabels[1]}</button>
-           <a href={maps(choice.place,true)} target="_blank" rel="noopener noreferrer" onClick={()=>setChoice(null)}><TravelIcon name="external"/>{mapLabels[2]}</a>
-           <small className="walk-route-disclosure">{l.notice}</small>
-         </div>}
-       </dialog>
+       <WalkDirectionsPicker place={choice?.place??null} lang={lang} onClose={()=>setChoice(null)} onWalk={()=>{if(choice){setChoice(null);showWalk(choice)}}}/>
        {selected&&createPortal(<Suspense fallback={<div className="walk-loading" role="status">{l.loading}</div>}><GuidedWalk key={launch} card={selected} next={next} position={present} denied={!!locationError} lang={lang} tripId={trip.tripId} landmarks={narrationPlaces} markerStyle={markerStyle} onEnd={()=>setGuided(null)} onNext={showWalk} onArrive={arrived}/></Suspense>,document.body)}
 
      </>}

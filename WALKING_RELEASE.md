@@ -11,3 +11,6 @@
 
 ### v0.16.2
 The guided walk can speak about the closest eligible guide or Explore landmark within 95 m while the user is on the route and away from the next turn. It uses existing descriptions and facts with the device's voice (including the original language for untranslated content), doesn't repeat a landmark during a leg, and gives route instructions and arrival priority. Online discoveries are included only when the user has enabled nearby discovery.
+
+### v0.16.3
+Explore discoveries request available Wikipedia introductions and Wikidata reference IDs in batches using public article IDs only. Plain text, article links, and license attribution appear in place details. No extra coordinate is transmitted for research. If enrichment is unavailable, the original pin and summary still work. Nine Rome landmarks have original English and Spanish stories linked to museum, basilica, city and archaeological sources. Directions from Explore uses the same in-app walk / Apple Maps choice as the itinerary; these walks do not create or mark itinerary stops. Nearby narration prefers richer source content when available and uses the device voice. This does not claim exhaustive archival coverage or offline availability for newly discovered online articles.

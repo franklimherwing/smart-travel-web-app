@@ -6,7 +6,7 @@ import { fetchWalk, localRoute, snapToRoute, turnStage, type Coord, type WalkRou
 import type { UserPosition } from '../../hooks/useGeolocation';
 import { useWalkAudio, type Line } from './useWalkAudio';
 
-import type { POI } from '../../types/poi';
+import type { POI, POISource } from '../../types/poi';
 import type { MarkerStyle } from '../map/LocationMarker';
 import { findWalkLandmark } from '../../utils/walkLandmarks';
 
@@ -24,8 +24,8 @@ function instruction(t:Turn,lang:Lang){
   return road?`${base} ${{en:'onto',es:'hacia',pt:'na'}[lang]} ${road}`:base;
 }
 const fix=(p:UserPosition):Coord=>({latitude:p.lat,longitude:p.lng});
-export function GuidedWalk({card,next,position,denied,lang,tripId,landmarks,markerStyle,onEnd,onArrive,onNext}:{
-  card:DayCard;next:DayCard|null;position:UserPosition|null;denied:boolean;lang:Lang;tripId:string;landmarks:POI[];markerStyle:MarkerStyle;
+export function GuidedWalk({card,next,position,denied,lang,tripId,landmarks,markerStyle,storySources,storyLicense,onEnd,onArrive,onNext}:{
+  card:DayCard;next:DayCard|null;position:UserPosition|null;denied:boolean;lang:Lang;tripId:string;landmarks:POI[];markerStyle:MarkerStyle;storySources?:POISource[];storyLicense?:boolean;
   onEnd:()=>void;onArrive:(id:string)=>void;onNext:(card:DayCard)=>void;
 }){
   const appleLabel={en:'Apple Maps',es:'Mapas de Apple',pt:'Mapas da Apple'}[lang];
@@ -79,7 +79,8 @@ export function GuidedWalk({card,next,position,denied,lang,tripId,landmarks,mark
     if(arrivalRef.current)return;
     arrivalRef.current=true;setArrived(true);onArrive(card.id);
     const story=card.text.arrivalStory||card.note;
-    const lines:Line[]=[{text:story,file:card.text.audio?.arrival,kind:'arrival'},...(card.text.facts??[]).map(text=>({text,kind:'arrival' as const})),{text:card.text.dontMiss??'',kind:'arrival'}].filter(x=>x.text.trim()) as Line[];
+    const storyLines=storyLicense?[(lang==='es'?'Según Wikipedia.':'From Wikipedia.'),...(story.match(/[^.!?]+[.!?]+|[^.!?]+$/g)??[story])]:[story];
+    const lines:Line[]=[...storyLines.map(text=>({text,file:card.text.audio?.arrival,kind:'arrival' as const})),...(card.text.facts??[]).map(text=>({text,kind:'arrival' as const})),{text:card.text.dontMiss??'',kind:'arrival'}].filter(x=>x.text.trim()) as Line[];
     if(lines.length)audio.tour(lines);
   }
   useEffect(()=>{
@@ -131,11 +132,12 @@ export function GuidedWalk({card,next,position,denied,lang,tripId,landmarks,mark
       {arrived&&<div className="walk-story">
         {card.photo&&<img src={card.photo} alt={card.place.name} loading="lazy" referrerPolicy="no-referrer"/>}
         <h3>{l.story}</h3>{(audio.line?.kind==='arrival'&&audio.line.text)?<p aria-live="polite">{audio.line.text}</p>:<p>{card.text.arrivalStory||card.note||l.noStory}</p>}
+        {!!storySources?.length&&<div className="poi-sources">{storySources.map(s=><a key={s.url} href={s.url} target="_blank" rel="noreferrer">{s.label} ↗</a>)}{storyLicense&&<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>}</div>}
       </div>}
     </>}
     <footer className="walk-audio">
       <div><strong>{activeLabel}</strong>{audio.line?.title&&<span>{audio.line.title}</span>}{remaining!==null&&!arrived&&<span>{Math.round(remaining)} m · {min} min {l.distance}</span>}{audio.blocked&&<span>{l.needplay}</span>}</div>
-      <button onClick={()=>{if(audio.line)audio.toggle();else if(!arrived)audio.announce({kind:'journey',text:card.text.journeyFacts?.[0]??`${l.intro} ${card.place.name}.`})}} aria-label={audio.playing&&!audio.paused?l.pause:l.play}><TravelIcon name={audio.playing&&!audio.paused?'pause':'play'}/></button>
+      <button onClick={()=>{if(audio.line)audio.toggle();else if(!arrived)audio.announce({kind:'journey',text:card.text.journeyFacts?.[0]??`${l.intro} ${card.place.name}.`,file:card.text.audio?.journey?.[0]||undefined})}} aria-label={audio.playing&&!audio.paused?l.pause:l.play}><TravelIcon name={audio.playing&&!audio.paused?'pause':'play'}/></button>
       <button onClick={audio.repeat} disabled={!audio.line}>{l.repeat}</button>
       {arrived&&<button onClick={()=>setMinimized(v=>!v)}>{minimized?l.return:l.browse}</button>}
       {arrived&&!audio.playing&&next&&<button onClick={()=>{audio.stop();onNext(next)}}>{l.next}</button>}

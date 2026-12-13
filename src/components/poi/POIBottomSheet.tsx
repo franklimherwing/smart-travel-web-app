@@ -1,3 +1,4 @@
+import { wikiAudioExcerpt } from '../../utils/wikiLandmarkResearch';
 import { TravelIcon, categoryIcon } from '../TravelIcon';
 import { categoryLabel, categoryOf } from '../../data/categories';
 import { useEffect, useState } from 'react';
@@ -24,6 +25,10 @@ function formatDistance(meters:number,language:string) {
 }
 
 function buildNarration(poi: POI, language:string) {
+  if(poi.wikiResearch?.extract){
+    const es=poi.wikiResearch.language==='es';
+    return `${poi.name}. ${es?'Según Wikipedia':'From Wikipedia'}. ${wikiAudioExcerpt(poi.wikiResearch)}`;
+  }
   if (language === 'es') return `Bienvenido a ${poi.nameEs ?? poi.name}. ${poi.shortDescriptionEs ?? poi.shortDescription} ${poi.longDescriptionEs ?? poi.longDescription} Datos interesantes: ${(poi.factsEs ?? poi.facts).join('. ')}. Disfruta explorando este lugar.`;
   return `Welcome to ${poi.name}! ${poi.shortDescription} Here's what makes this place special. ${poi.longDescription} A few quick things to notice: ${poi.facts.join('. ')}. Enjoy exploring!`;
 }
@@ -40,6 +45,7 @@ export function POIBottomSheet({
   onNextPOI,
   onPreviousPOI,
   onClose,
+  onDirections,
   tourActive = false,
   language = 'en',
   kidMode = false,
@@ -55,6 +61,7 @@ export function POIBottomSheet({
   onNextPOI: () => void;
   onPreviousPOI: () => void;
   onClose: () => void;
+  onDirections: () => void;
   tourActive?: boolean;
   language?: string;
   kidMode?: boolean;
@@ -66,9 +73,11 @@ export function POIBottomSheet({
   const [speechError, setSpeechError] = useState(false);
   const feedbackKey = `smarttravel-feedback:${poi.id}:${Array.from(poi.longDescription).reduce((a,ch)=>((a*31+ch.charCodeAt(0))|0),0)}`;
   const [feedback,setFeedback]=useState<string>(()=>localStorage.getItem(feedbackKey)||'');
-  const spanishMissing = language === 'es' && (!poi.nameEs?.trim() || !poi.shortDescriptionEs?.trim() || !poi.longDescriptionEs?.trim() || !poi.factsEs?.length);
+  const speechLang = poi.wikiResearch?.language??language;
+  const spanishMissing = poi.wikiResearch?.language!=='es' && language === 'es' && (!poi.nameEs?.trim() || !poi.shortDescriptionEs?.trim() || !poi.longDescriptionEs?.trim() || !poi.factsEs?.length);
   const displayName = language === 'es' ? (poi.nameEs?.trim() || poi.name) : poi.name;
-  const rawShort = language === 'es' ? (poi.shortDescriptionEs?.trim() || poi.shortDescription) : poi.shortDescription;
+  const shortWiki=poi.wikiResearch?.extract?wikiAudioExcerpt(poi.wikiResearch):'';
+  const rawShort = shortWiki || (language === 'es' ? (poi.shortDescriptionEs?.trim() || poi.shortDescription) : poi.shortDescription);
   const rawLong = language === 'es' ? (poi.longDescriptionEs?.trim() || poi.longDescription) : poi.longDescription;
   const displayFacts = language === 'es' ? (poi.factsEs?.length ? poi.factsEs : poi.facts) : poi.facts;
   const displayShort = kidMode ? rawShort.split(/(?<=[.!?])\s+/)[0] : rawShort;
@@ -97,13 +106,13 @@ export function POIBottomSheet({
     if (!speaking) return;
     const progress = getNarrationProgress();
     const text = buildNarration(poi, language);
-    speakInstantNarration(text, () => setSpeaking(false), language, progress);
+    speakInstantNarration(text, () => setSpeaking(false), speechLang, progress);
   }, [language]);
 
   useEffect(() => {
     if (!speaking || tourActive) return;
     const text = buildNarration(poi, language);
-    speakInstantNarration(text, () => setSpeaking(false), language);
+    speakInstantNarration(text, () => setSpeaking(false), speechLang);
   }, [poi.id]);
 
   const listen = async () => {
@@ -120,17 +129,7 @@ export function POIBottomSheet({
     setSpeechError(false);
     setSpeaking(true);
     setLoadingSpeech(true);
-    speakInstantNarration(text, () => setSpeaking(false), language, 0, () => { setSpeechError(true); setNotice(language==='es'?'No se pudo iniciar el audio. Comprueba el volumen o prueba otro navegador.':'Audio could not start. Check your volume or try another browser.'); });
-  };
-
-  const directions = () => {
-    if (!position) {
-      setNotice(language==='es'?'GPS no disponible — necesitas tu ubicación para obtener indicaciones.':'GPS unavailable — directions need your location.');
-      return;
-    }
-    const url = `https://www.google.com/maps/dir/?api=1&destination=${poi.lat},${poi.lng}&travelmode=walking`;
-    const opened = window.open(url, '_blank', 'noopener,noreferrer');
-    if (!opened) setNotice(language==='es'?'Permite ventanas emergentes para abrir las indicaciones.':'Allow pop-ups to open directions.');
+    speakInstantNarration(text, () => setSpeaking(false), speechLang, 0, () => { setSpeechError(true); setNotice(language==='es'?'No se pudo iniciar el audio. Comprueba el volumen o prueba otro navegador.':'Audio could not start. Check your volume or try another browser.'); });
   };
 
   return (
@@ -165,7 +164,7 @@ export function POIBottomSheet({
         <button onClick={onNextPOI} disabled={!nextPOI} aria-label={language==='es'?'Siguiente lugar':'Next place'}><TravelIcon name="right"/></button>
       </div>}
 
-      <p className="poi-description">{displayShort} {spanishMissing&&<small className="english-only-badge">{t(language,'englishOnly')}</small>}</p>
+      <p className="poi-description">{displayShort}{shortWiki&&<> · <a href={poi.wikiResearch!.article} target="_blank" rel="noreferrer">Wikipedia</a></>} {spanishMissing&&<small className="english-only-badge">{t(language,'englishOnly')}</small>}</p>
 
       <div className="poi-actions four">
         <button onClick={listen} aria-live="polite" aria-busy={loadingSpeech} className={speaking ? 'listening' : ''}>
@@ -180,7 +179,7 @@ export function POIBottomSheet({
           <TravelIcon name="spark"/>
           <strong>{language === 'es' ? 'Preguntar IA' : 'Ask AI'}</strong>
         </button>
-        <button onClick={directions}>
+        <button onClick={onDirections}>
           <TravelIcon name="external"/>
           <strong>{language === 'es' ? 'Cómo llegar' : 'Directions'}</strong>
         </button>
@@ -191,9 +190,10 @@ export function POIBottomSheet({
       {expanded && (
         <motion.div className="poi-story" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
           <h3>{language === 'es' ? 'La historia' : 'The story'}</h3>
-          <p>{displayLong}</p>
-          <h3>{language === 'es' ? 'Datos interesantes' : 'Quick facts'}</h3>
-          {displayFacts.length ? <ul>{displayFacts.map(fact => <li key={fact}>{fact}</li>)}</ul> : <p>{language === 'es' ? 'No hay datos disponibles.' : 'No facts available.'}</p>}
+          {poi.wikiResearch?.extract?<><p className="poi-wiki-extract" lang={poi.wikiResearch.language}>{poi.wikiResearch.extract}</p>
+            <p className="poi-source-credit"><a href={poi.wikiResearch.article} target="_blank" rel="noreferrer">{language==='es'?'Leer el artículo y sus referencias':'Read the full article and references'}</a> · Wikipedia · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a></p></>:<p>{displayLong}</p>}
+          {(!poi.wikiResearch||displayFacts.length>0)&&<h3>{language === 'es' ? 'Datos interesantes' : 'Quick facts'}</h3>}
+          {displayFacts.length ? <ul>{displayFacts.map(fact => <li key={fact}>{fact}</li>)}</ul> : !poi.wikiResearch&&<p>{language === 'es' ? 'No hay datos disponibles.' : 'No facts available.'}</p>}
           {kidMode && displayFacts[0] && <><h3>{t(language,'kidFact')}</h3><p>{displayFacts[0]}</p></>}<div className="story-feedback"><span>{t(language,'storyHelpful')}</span><button className={feedback==='up'?'active':''} onClick={()=>{localStorage.setItem(feedbackKey,'up');setFeedback('up')}} aria-label={language==='es'?'Sí, útil':'Helpful'}><TravelIcon name="like"/></button><button className={feedback==='down'?'active':''} onClick={()=>{localStorage.setItem(feedbackKey,'down');setFeedback('down')}} aria-label={language==='es'?'No fue útil':'Not helpful'}><TravelIcon name="like" reversed/></button>{feedback&&<small>{t(language,'thanksFeedback')}</small>}</div><h3>{language === 'es' ? 'Fuentes' : 'Sources'}</h3>
           <div className="poi-sources">
             {poi.sources.map(source => (

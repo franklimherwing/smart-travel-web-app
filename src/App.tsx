@@ -1,7 +1,13 @@
+import { createPortal } from 'react-dom';
+import { useLandmarkResearch } from './hooks/useLandmarkResearch';
+import { WalkDirectionsPicker } from './components/walk/WalkDirectionsPicker';
+import { primeWalkAudio } from './components/walk/useWalkAudio';
+import { wikiAudioExcerpt } from './utils/wikiLandmarkResearch';
+import type { DayCard, Lang } from './utils/dayCards';
 import { PrivateItinerary } from './components/PrivateItinerary';
 import { europePOIs } from './data/europe-pois';
 import { cityDetails, destinations, detectCity, exploreNext, type Destination as Demo } from './data/destinations';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { TravelMap } from './components/map/TravelMap';
 import { POIBottomSheet } from './components/poi/POIBottomSheet';
@@ -18,6 +24,7 @@ import { useNearbyAttractions } from './hooks/useNearbyAttractions';
 import { useNearbyPOI } from './hooks/useNearbyPOI';
 import { bostonPOIs } from './data/boston-pois';
 import { romePOIs } from './data/rome-pois';
+import { romeExploreResearch } from './data/rome-explore-research';
 import { guatemalaCityPOIs, zacapaPOIs } from './data/guatemala-pois';
 import { zacapaExtraPOIs } from './data/zacapa-extra-pois';
 import { romeExpansionPOIs, guatemalaExpansionPOIs, zacapaExpansionPOIs } from './data/expansion-pois';
@@ -31,6 +38,19 @@ import { buildTour,bearingArrow,distanceKm,routeDistanceKm,walkingMinutes } from
 import { practicalInfo } from './data/practical-info';
 import { t } from './i18n';
 
+const GuidedWalk=lazy(()=>import('./components/walk/GuidedWalk').then(m=>({default:m.GuidedWalk})));
+
+function landmarkCard(poi:POI,language:Lang):DayCard{
+  const es=language==='es';
+  const name=es?poi.nameEs??poi.name:poi.name;
+  const source=poi.wikiResearch;
+  const story=source?.extract||((es?poi.longDescriptionEs:undefined)??poi.longDescription);
+  const note=source?.extract?((es?'Según Wikipedia. ':'From Wikipedia. ')+wikiAudioExcerpt(source)):((es?poi.shortDescriptionEs:undefined)??poi.shortDescription);
+  return {id:poi.id,place:{name,address:name,coordinates:{latitude:poi.lat,longitude:poi.lng}},time:'',scheduled:null,meal:'',kind:'sight',booked:false,price:null,
+    text:{arrivalStory:story,journeyFacts:[note],facts:es?poi.factsEs??poi.facts:poi.facts},
+    photo:poi.imageUrl??null,note,oldIds:[]};
+}
+
 type ResumeData={demo:Demo;ids:string[];index:number;minutes:number};
 
 function narrationText(poi: POI, language:string) {
@@ -40,7 +60,7 @@ function narrationText(poi: POI, language:string) {
 
 export default function App() {
   const { position, error } = useGeolocation();
-  const allPOIs = useMemo(() => withSpanishPOIs([...europePOIs, ...romePOIs, ...romeExpansionPOIs, ...bostonPOIs, ...guatemalaCityPOIs, ...guatemalaExpansionPOIs, ...zacapaPOIs, ...zacapaExtraPOIs, ...zacapaExpansionPOIs]), []);
+  const allPOIs = useMemo(() => withSpanishPOIs([...europePOIs, ...romePOIs, ...romeExploreResearch, ...romeExpansionPOIs, ...bostonPOIs, ...guatemalaCityPOIs, ...guatemalaExpansionPOIs, ...zacapaPOIs, ...zacapaExtraPOIs, ...zacapaExpansionPOIs]), []);
   const [gpsAlerts,setGpsAlerts]=useState(()=>localStorage.getItem('smarttravel-gps-alerts')!=='off');
   const [gpsRadius,setGpsRadius]=useState(()=>{const n=Number(localStorage.getItem('smarttravel-gps-radius'));return [50,100,200,300].includes(n)?n:100});
   const [showGpsSettings,setShowGpsSettings]=useState(false);
@@ -48,6 +68,8 @@ export default function App() {
   const nearbyPOI = useNearbyPOI(gpsAlerts?position:null, allPOIs,gpsRadius);
   useEffect(()=>{localStorage.setItem('smarttravel-gps-alerts',gpsAlerts?'on':'off');localStorage.setItem('smarttravel-gps-radius',String(gpsRadius))},[gpsAlerts,gpsRadius]);
   const [selectedPOI, setSelectedPOI] = useState<POI | null>(null);
+  const [placeDirections,setPlaceDirections]=useState(false);
+  const [placeWalk,setPlaceWalk]=useState<{card:DayCard;place:POI}|null>(null);
   const currentCity = useMemo(() => detectCity(position), [position]);
   const [viewedCity, setViewedCity] = useState<Demo | null>(null);
   const demo = viewedCity ?? currentCity ?? 'rome';
@@ -116,17 +138,21 @@ export default function App() {
     return()=>{active=false;clearTimeout(timeout);ctrl.abort()};
   },[lookupTarget,lookupKey,language,es]);
   const nearbyDiscovery=useNearbyAttractions(!viewedCity&&!viewedPlace&&!error?position:null,allPOIs,language);
-  const activePOIs=useMemo(()=>lookupTarget
+  const initialPOIs=useMemo(()=>lookupTarget
     ? [...(viewedPlace?[asMarker(viewedPlace,es)]:[]),...(suggestions?.key===lookupKey?suggestions.pois:[])]
     : [...new Map([...curatedPOIs,...nearbyDiscovery.places.all].map(p=>[p.id,p])).values()],
     [lookupTarget,viewedPlace,es,suggestions,lookupKey,curatedPOIs,nearbyDiscovery.places.all]);
 
+  const activePOIs=useLandmarkResearch(initialPOIs);
+  const sheetPOI=selectedPOI?(activePOIs.find(p=>p.id===selectedPOI.id)??selectedPOI):null;
+  const walkLang:Lang=es?'es':'en';
+  const chosenLandmark=useMemo(()=>placeDirections&&sheetPOI?landmarkCard(sheetPOI,walkLang):null,[placeDirections,sheetPOI,walkLang]);
   const filteredPOIs = useMemo(() => activePOIs.filter(p => mapFilter.includes(categoryOf(p))), [activePOIs, mapFilter]);
   const selectedIndex = selectedPOI ? filteredPOIs.findIndex(p => p.id === selectedPOI.id) : -1;
   const previousPOI = selectedIndex > 0 ? filteredPOIs[selectedIndex - 1] : selectedIndex === 0 && filteredPOIs.length > 1 ? filteredPOIs[filteredPOIs.length - 1] : null;
   const nextPOI = selectedIndex >= 0 && filteredPOIs.length > 1 ? filteredPOIs[(selectedIndex + 1) % filteredPOIs.length] : null;
 
-  const narrationPlaces=useMemo(()=>[...new Map([...allPOIs,...nearbyDiscovery.places.extra,...activePOIs].map(p=>[p.id,p])).values()],[allPOIs,nearbyDiscovery.places.extra,activePOIs]);
+  const narrationPlaces=useMemo(()=>[...new Map([...allPOIs,...activePOIs].map(p=>[p.id,p])).values()],[allPOIs,activePOIs]);
   const tourPOIs=lookupTarget?activePOIs:curatedPOIs;
   const tourStops = useMemo(() => buildTour(tourPOIs,tourMinutes), [tourPOIs,tourMinutes]);
   const routeKm=routeDistanceKm(activeTour.length?activeTour:tourStops);
@@ -174,10 +200,10 @@ export default function App() {
   useEffect(() => { document.documentElement.lang = language; }, [language]);
 
   useEffect(() => {
-    if (showItinerary || !audioMode || viewedCity || viewedPlace || !nearbyPOI || autoNarratedId === nearbyPOI.id) return;
+    if (showItinerary || placeWalk || !audioMode || viewedCity || viewedPlace || !nearbyPOI || autoNarratedId === nearbyPOI.id) return;
     setAutoNarratedId(nearbyPOI.id);
     speakInstantNarration(narrationText(nearbyPOI, language), () => undefined, language);
-  }, [showItinerary, audioMode, nearbyPOI, autoNarratedId, language, viewedCity, viewedPlace]);
+  }, [showItinerary, placeWalk, audioMode, nearbyPOI, autoNarratedId, language, viewedCity, viewedPlace]);
 
   const openDemo = (nextDemo: Demo | null, extra:SavedPlace|null=null) => {
     setFocusLocation(nextDemo === null && !extra);setViewedPlace(extra);
@@ -249,11 +275,18 @@ export default function App() {
     {tourIndex>=0&&nextTourStop&&!showTour&&<aside className="next-stop-strip"><b>{arrow}</b><div><small>{t(language,'nextStop')} · {nextDistance.toFixed(1)} km · {t(language,'routeInfo')}: {routeKm.toFixed(1)} km · {t(language,'walkTime',{n:routeWalk})}</small><strong>{language==='es'?(nextTourStop.nameEs??nextTourStop.name):nextTourStop.name}</strong></div><button onClick={()=>setSelectedPOI(nextTourStop)}>{t(language,'details')}</button></aside>}
     {showGpsSettings&&<section className="practical-panel itinerary-panel"><header><h2>{language==='es'?'Alertas GPS':'GPS alerts'}</h2><button className="app-close" aria-label={es ? 'Cerrar' : 'Close'} onClick={()=>setShowGpsSettings(false)}><TravelIcon name="close"/></button></header><div className="practical-body"><label><input type="checkbox" checked={gpsAlerts} onChange={e=>setGpsAlerts(e.target.checked)}/> {language==='es'?'Activar alertas cercanas':'Enable nearby attraction alerts'}</label><p>{language==='es'?'Distancia':'Alert distance'}</p><select value={gpsRadius} onChange={e=>setGpsRadius(Number(e.target.value))}>{[50,100,200,300].map(n=><option key={n} value={n}>{n} m</option>)}</select><p>{position?(language==='es'?'Precisión GPS: ':'GPS accuracy: ')+Math.round(position.accuracy)+' m':(language==='es'?'GPS no disponible':'GPS unavailable')}</p><p>{language==='es'?'Mantén la aplicación abierta. Las alertas requieren una precisión de 100 m o mejor.':'Keep the app open. Alerts require GPS accuracy of 100 m or better. Vibration depends on your device; Apple Watch proximity alerts are not supported.'}</p></div></section>}
     {showItinerary&&<PrivateItinerary onClose={()=>setShowItinerary(false)} position={position} locationError={error} language={language} narrationPlaces={narrationPlaces} markerStyle={locationMarker}/>}
-    <div className={`app-signature ${(selectedPOI||showChat||showTour||showExplore||showCamera||showPractical)?'panel-open':''}`}><span>Smart AI Travel by Franklim Herwing</span><span>{import.meta.env.MODE==='itinerary-preview'?'v0.16.2 preview':'v0.16.2'}</span></div>
+    <div className={`app-signature ${(selectedPOI||showChat||showTour||showExplore||showCamera||showPractical)?'panel-open':''}`}><span>Smart AI Travel by Franklim Herwing</span><span>{import.meta.env.MODE==='itinerary-preview'?'v0.16.3 preview':'v0.16.3'}</span></div>
     <AnimatePresence>{showExplore && <ExplorePanel pois={nearbyDiscovery.center?nearbyDiscovery.places.all:activePOIs} nearby={nearbyDiscovery.center?{center:nearbyDiscovery.center,enabled:nearbyDiscovery.enabled,status:nearbyDiscovery.status,extraCount:nearbyDiscovery.places.extra.length,update:nearbyDiscovery.update,retry:nearbyDiscovery.retry}:undefined} savedIds={savedIds} hasGps={!!position&&!error&&!viewedCity&&!viewedPlace} exploringOtherPlace={!!(viewedCity||viewedPlace)} destinationName={destinationName} language={language} onClose={()=>setShowExplore(false)} onSelect={p=>{setSelectedPOI(p);setShowExplore(false)}} />}</AnimatePresence>
     <AnimatePresence>{showPractical&&info&&<motion.section className="practical-panel" initial={{y:'100%'}} animate={{y:0}} exit={{y:'100%'}}><header><div><small>{destinationName}</small><h2>{t(language,'goodToKnow')}</h2></div><button className="app-close" aria-label={es ? 'Cerrar' : 'Close'} onClick={()=>setShowPractical(false)}><TravelIcon name="close"/></button></header><div className="practical-body"><p><b>☎ {t(language,'emergency')}:</b> {info.emergency}</p><p><b>⚕ {t(language,'health')}:</b> {language==='es'?info.health.es:info.health.en}</p><p><b>☕ {t(language,'comfort')}:</b> {language==='es'?info.comfort.es:info.comfort.en}</p></div></motion.section>}</AnimatePresence>
     <AnimatePresence>{showCamera && <CameraGuide language={language} onClose={()=>setShowCamera(false)} />}</AnimatePresence>
-    <AnimatePresence>{selectedPOI && !showChat && <POIBottomSheet poi={selectedPOI} position={position} nextPOI={tourIndex>=0 ? activeTour[tourIndex+1] ?? null : nextPOI} previousPOI={tourIndex>=0 ? activeTour[tourIndex-1] ?? null : previousPOI} destinationName={destinationName} saved={savedIds.includes(selectedPOI.id)} onToggleSaved={()=>setSavedIds(ids=>ids.includes(selectedPOI.id)?ids.filter(id=>id!==selectedPOI.id):[...ids,selectedPOI.id])} onAskAI={()=>setShowChat(true)} onNextPOI={()=>tourIndex >= 0 ? advanceTour() : nextPOI&&setSelectedPOI(nextPOI)} onPreviousPOI={()=>{if (tourIndex > 0) { const prior=tourIndex-1; tourIndexRef.current=prior; setTourIndex(prior); setSelectedPOI(activeTour[prior]); stopNaturalNarration(); speakInstantNarration(narrationText(activeTour[prior],language),()=>undefined,language); } else if (tourIndex < 0 && previousPOI) setSelectedPOI(previousPOI);}} onClose={()=>{stopNaturalNarration();setSelectedPOI(null)}} tourActive={tourIndex >= 0} language={language} kidMode={kidMode} />}</AnimatePresence>
+    <AnimatePresence>{sheetPOI && !showChat && <POIBottomSheet poi={sheetPOI} onDirections={()=>setPlaceDirections(true)} position={position} nextPOI={tourIndex>=0 ? activeTour[tourIndex+1] ?? null : nextPOI} previousPOI={tourIndex>=0 ? activeTour[tourIndex-1] ?? null : previousPOI} destinationName={destinationName} saved={savedIds.includes(sheetPOI.id)} onToggleSaved={()=>setSavedIds(ids=>ids.includes(sheetPOI.id)?ids.filter(id=>id!==sheetPOI.id):[...ids,sheetPOI.id])} onAskAI={()=>setShowChat(true)} onNextPOI={()=>tourIndex >= 0 ? advanceTour() : nextPOI&&setSelectedPOI(nextPOI)} onPreviousPOI={()=>{if (tourIndex > 0) { const prior=tourIndex-1; tourIndexRef.current=prior; setTourIndex(prior); setSelectedPOI(activeTour[prior]); stopNaturalNarration(); speakInstantNarration(narrationText(activeTour[prior],language),()=>undefined,language); } else if (tourIndex < 0 && previousPOI) setSelectedPOI(previousPOI);}} onClose={()=>{stopNaturalNarration();setSelectedPOI(null)}} tourActive={tourIndex >= 0} language={language} kidMode={kidMode} />}</AnimatePresence>
+    <WalkDirectionsPicker place={chosenLandmark?.place??null} lang={walkLang} onClose={()=>setPlaceDirections(false)} onWalk={()=>{
+      if(!chosenLandmark||!sheetPOI)return;
+      stopNaturalNarration();primeWalkAudio();setPlaceWalk({card:chosenLandmark,place:sheetPOI});setPlaceDirections(false);
+    }}/>
+    {placeWalk&&createPortal(<Suspense fallback={<div className="walk-loading" role="status">{es?'Cargando ruta…':'Loading walk…'}</div>}>
+      <GuidedWalk card={placeWalk.card} storySources={placeWalk.place.sources} storyLicense={!!placeWalk.place.wikiResearch?.extract} next={null} position={position} denied={!!error} lang={walkLang} tripId="explore" landmarks={narrationPlaces} markerStyle={locationMarker} onEnd={()=>setPlaceWalk(null)} onNext={()=>{}} onArrive={()=>{}}/>
+    </Suspense>,document.body)}
     <AnimatePresence>{showChat && <GuideChat language={language} initialPrompt={chatPrompt} kidMode={kidMode} context={{destination:destinationName,poiName:selectedPOI?.name,poiSummary:selectedPOI?.longDescription,latitude:position?.lat,longitude:position?.lng,language}} onClose={()=>{setShowChat(false);setChatPrompt('')}} />}</AnimatePresence>
     <AnimatePresence>{showTour && <TourOverview stops={tourStops} language={language} minutes={tourMinutes} onMinutes={setTourMinutes} elevation={info?.elevation} onClose={()=>setShowTour(false)} onStart={startTour} />}</AnimatePresence>
   </main>;

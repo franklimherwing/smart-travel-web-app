@@ -1,3 +1,5 @@
+import type { WikiResearch } from '../utils/wikiLandmarkResearch';
+
 export type POICategory = 'history' | 'architecture' | 'art' | 'religion' | 'landmark' | 'nature' | 'food' | 'culture';
 
 export interface POISource {
@@ -22,4 +24,5 @@ export interface POI {
   factsEs?: string[];
   imageUrl?: string;
   sources: POISource[];
+  wikiResearch?: WikiResearch;
 }

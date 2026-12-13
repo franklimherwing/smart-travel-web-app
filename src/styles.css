@@ -1198,3 +1198,24 @@ button:active { transform: scale(.96); }
 .app-shell .category-rail .category-done{width:auto;height:auto;min-height:42px;border-radius:10px;display:grid;background:#e6f1ec;color:#111;box-shadow:none;font-weight:750}
 .explore-backdrop{position:absolute;inset:0;z-index:1449;background:#15251e36}
 .walk-route-disclosure{display:block;color:#43534c!important;font-size:12px;line-height:1.35}
+
+/* The sheet stays light in either theme, with a large, black destination name. */
+.walk-chooser .walk-picker-head{
+  display:grid;grid-template-columns:43px minmax(0,1fr) 44px;align-items:start;
+  gap:10px;padding:0 0 12px;color:#070a09;background:transparent;
+}
+.walk-chooser .walk-picker-head h2{
+  margin:2px 0 0;color:#070a09;font:900 clamp(24px,6.6vw,32px)/1.08 system-ui,sans-serif;
+  letter-spacing:-.02em;overflow-wrap:anywhere;
+}
+.walk-chooser .walk-picker-head small,.theme-dark .walk-chooser .walk-picker-head small{
+  display:block;color:#38564d!important;font:750 12px/1.3 system-ui,sans-serif;
+}
+.walk-picker-badge{display:grid;place-items:center;width:43px;height:43px;border-radius:12px;background:#0f6b62;color:#fff}
+.walk-picker-badge .travel-icon{color:#fff!important}
+.walk-chooser .walk-picker-head .app-close{width:44px;height:44px;border:1px solid #6b8379;border-radius:50%;background:#fff;color:#111;display:grid;place-items:center}
+.walk-chooser .walk-chooser-options .walk-route-disclosure,.theme-dark .walk-chooser .walk-chooser-options .walk-route-disclosure{
+  color:#30443d!important;background:#f5f7f5;font-weight:550;min-height:auto;cursor:default;
+}
+.poi-wiki-extract{white-space:pre-line}
+.poi-source-credit{font-size:12px;line-height:1.45}
