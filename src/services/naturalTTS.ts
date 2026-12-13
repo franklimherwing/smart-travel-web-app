@@ -52,7 +52,7 @@ function chooseBrowserVoice(language:string) {
 
 export function getNarrationProgress() { return currentProgress; }
 
-export function speakInstantNarration(text:string,onEnd:()=>void,language=localStorage.getItem('smarttravel-language')||'en',startProgress=0,onError?:()=>void) {
+export function speakInstantNarration(text:string,onEnd:()=>void,language=localStorage.getItem('smarttravel-language')||'en',startProgress=0,onError?:()=>void, rate?:number) {
   speechToken += 1;
   const token = speechToken;
   window.speechSynthesis?.cancel();
@@ -60,7 +60,9 @@ export function speakInstantNarration(text:string,onEnd:()=>void,language=localS
 
   const safeProgress = Math.max(0, Math.min(.96, startProgress));
   const startIndex = Math.floor(text.length * safeProgress);
-  const remaining = text.slice(startIndex).replace(/^\S*\s*/, '');
+  const remaining = startIndex > 0 && !/\s/.test(text[startIndex - 1])
+    ? text.slice(startIndex).replace(/^\S*\s*/, '')
+    : text.slice(startIndex);
   const spokenText = remaining || text;
   const utterance = new SpeechSynthesisUtterance(spokenText);
   currentUtterance = utterance;
@@ -70,7 +72,7 @@ export function speakInstantNarration(text:string,onEnd:()=>void,language=localS
   narrationLoading = true;
   utterance.lang = language === 'es' ? 'es-MX' : 'en-US';
   const profile=localStorage.getItem('smarttravel-voice');
-  utterance.rate = language === 'es' ? 0.9 : profile==='warm' ? 0.94 : profile==='bright' ? 1.12 : 1.04;
+  utterance.rate = rate ?? (language === 'es' ? 0.9 : profile==='warm' ? 0.94 : profile==='bright' ? 1.12 : 1.04);
   utterance.pitch = language === 'es' ? 1 : profile==='warm' ? 0.92 : profile==='bright' ? 1.1 : 1;
   const preferred = chooseBrowserVoice(language);
   if (preferred) {
@@ -107,5 +109,6 @@ export function speakInstantNarration(text:string,onEnd:()=>void,language=localS
     onError?.();
     onEnd();
   };
-  try { window.speechSynthesis.speak(utterance); } catch { clearTimeout(startupTimeout); stopNaturalNarration(); onError?.(); onEnd(); }
+  try { window.speechSynthesis.resume(); window.speechSynthesis.speak(utterance); } catch { clearTimeout(startupTimeout); stopNaturalNarration(); onError?.(); onEnd(); }
+  return () => { if (token === speechToken) stopNaturalNarration(); };
 }
