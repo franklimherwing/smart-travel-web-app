@@ -1,4 +1,4 @@
-const CACHE = 'smart-travel-v0.16.0';
+const CACHE = 'smart-travel-v0.16.1';
 const CORE = ['/', '/index.html', '/manifest.webmanifest'];
 async function prepare(){
  const cache=await caches.open(CACHE);

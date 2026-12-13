@@ -1,4 +1,4 @@
-export type IconName = 'camera'|'speaker'|'headphones'|'voice'|'search'|'pin'|'calendar'|'clock'|'shuffle'|'history'|'food'|'book'|'chart'|'nature'|'all'|'star'|'left'|'right'|'external'|'spark'|'close'|'more'|'pause'|'play'|'stop'|'loading'|'mic'|'info'|'like';
+export type IconName = 'camera'|'speaker'|'headphones'|'voice'|'search'|'pin'|'calendar'|'clock'|'shuffle'|'history'|'food'|'book'|'chart'|'nature'|'all'|'star'|'left'|'right'|'external'|'spark'|'close'|'more'|'pause'|'play'|'stop'|'loading'|'mic'|'info'|'like'|'moon'|'child';
 const paths:Record<IconName,string> = {
   camera:'M3 7h4l2-3h6l2 3h4v13H3z M16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
   speaker:'M3 9h5l5-4v14l-5-4H3z M16 9a5 5 0 0 1 0 6 M19 6a9 9 0 0 1 0 12',
@@ -28,6 +28,8 @@ const paths:Record<IconName,string> = {
   loading:'M12 3a9 9 0 1 1-9 9',
   mic:'M9 10V6a3 3 0 0 1 6 0v4a3 3 0 0 1-6 0Z M5 10a7 7 0 0 0 14 0 M12 17v4 M9 21h6',
   info:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z M12 11v6 M12 7h.01',
+  moon:'M20 15.2A8.4 8.4 0 0 1 8.8 4 9 9 0 1 0 20 15.2Z',
+  child:'M15 5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z M5 10l7 3 7-3 M12 13v4 M12 17l-4 5 M12 17l4 5',
   like:'M7 10v10H3V10z M7 11l4-8c3 0 3 2 2 6h6a2 2 0 0 1 2 2l-2 7a2 2 0 0 1-2 2H7',
 };
 export function TravelIcon({name,solid=false,reversed=false}:{name:IconName;solid?:boolean;reversed?:boolean}) {

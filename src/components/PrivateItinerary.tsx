@@ -1,9 +1,10 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { TravelIcon } from './TravelIcon';
 import { readLocal, restoreValue, saveValue } from '../utils/tripStorage';
 import { OfflineStatus } from './OfflineStatus';
 import { Itinerary as GuideItinerary } from './Itinerary';
-import { defaultDay, distanceMeters, icsForStop, localDay, parseTrip } from '../utils/privateTrip';
+import { defaultDay, distanceMeters, icsForStop, localDay, maps, parseTrip } from '../utils/privateTrip';
 import { displayPrice, makeCards, priceTotals, walkMetrics, type DayCard, type Lang } from '../utils/dayCards';
 import { primeWalkAudio } from './walk/useWalkAudio';
 import { fetchWalk } from '../utils/walkingRoute';
@@ -30,11 +31,18 @@ export function PrivateItinerary({onClose,position,locationError,language}:{onCl
  const [trip,setTrip]=useState<ReturnType<typeof parseTrip>|null>(null),[old,setOld]=useState<Record<string,unknown>>({});
  const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[savingRoutes,setSavingRoutes]=useState(false);
  const [chosen,setChosen]=useState<string|null>(null),[now,setNow]=useState(Date.now),[notice,setNotice]=useState(''),[legacy,setLegacy]=useState(false);
+ const [choice,setChoice]=useState<DayCard|null>(null);
+ const chooser=useRef<HTMLDialogElement>(null);
  const [open,setOpen]=useState<string|null>(null),[guided,setGuided]=useState<string|null>(null),[launch,setLaunch]=useState(0);
  const [visited,setVisited]=useState<Checks>({}),[visitTrip,setVisitTrip]=useState('');
  const visits=useRef<Checks>({}),routeAbort=useRef<AbortController|null>(null);
  const day=trip?(trip.days.find(d=>d.date===chosen)??defaultDay(trip.days,now)):null;
  const cards=useMemo(()=>day?makeCards(day,lang):[],[day,lang]);
+ const mapLabels={en:['Walking directions','Walk in Smart Travel','Open Apple Maps'],es:['Indicaciones a pie','Caminar en Smart Travel','Abrir Mapas de Apple'],pt:['Direções a pé','Caminhar no Smart Travel','Abrir Mapas da Apple']}[lang];
+ useEffect(()=>{
+   if(choice&&!chooser.current?.open)chooser.current?.showModal();
+   if(!choice&&chooser.current?.open)chooser.current.close();
+ },[choice]);
  const selected=cards.find(c=>c.id===guided);
  const next=selected?cards.slice(cards.indexOf(selected)+1).find(c=>c.place.coordinates)??null:null;
  const present=position&&!locationError&&position.accuracy<=120?position:null;
@@ -144,14 +152,6 @@ export function PrivateItinerary({onClose,position,locationError,language}:{onCl
          <p className="day-cost-note">{l.notice} <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noreferrer">FOSSGIS · OSRM</a></p>
        </div>
        {locationError&&<p>{l.manual}</p>}
-       <details className="trip-tools"><summary>{l.options}</summary>
-         <div className="trip-date-row"><label>{l.day}<select value={day.date} onChange={e=>{setChosen(e.target.value);setOpen(null);setGuided(null)}}>{trip.days.map(d=><option key={d.date} value={d.date}>{d.date} · {d.title}</option>)}</select></label><button className="trip-secondary" onClick={()=>{setChosen(null);setNow(Date.now());setOpen(null);setGuided(null)}}>{l.today}</button></div>
-         <label>{l.lang}<select value={lang} onChange={e=>{const v=e.target.value as Lang;setLang(v);void saveValue('smarttravel-day-lang',v)}}><option value="en">English</option><option value="es">Español</option><option value="pt">Português</option></select></label>
-         <label className="trip-import">{l.file}<input type="file" disabled={saving} accept=".json,application/json" onChange={e=>{void importFile(e.currentTarget.files?.[0]);e.currentTarget.value=''}}/></label>
-         <p>{l.notice}</p><button className="trip-secondary" disabled={savingRoutes||!navigator.onLine} onClick={()=>{void saveRoutes()}}>{savingRoutes?l.saving:l.save}</button>
-         <OfflineStatus/><button className="trip-secondary" disabled={saving} onClick={()=>{void removeTrip()}}>{l.remove}</button>
-       </details>
-       {day.note&&<details className="trip-tools"><summary>{l.notes}</summary><p>{day.note}</p></details>}
        <div className="day-card-list">{cards.map((c,index)=>{
          const isOpen=open===c.id,previous=cards[index-1]?.place.coordinates;
          const start=present??(previous?{lat:previous.latitude,lng:previous.longitude}:null);
@@ -167,7 +167,7 @@ export function PrivateItinerary({onClose,position,locationError,language}:{onCl
                <span className="day-card-rule"><b>{c.kind==='coffee'?l.drink:c.kind==='sight'?l.see:l.eat}</b>{c.text.seeItems?.map((t,i)=><span className="day-card-bullet" key={i}>• {t}</span>)}</span>
                <span className="day-card-rule day-card-address">📍 {c.place.address}{metric?' · '+metric:''}</span>
              </button>
-             <button className="day-card-go" disabled={!c.place.coordinates} title={!c.place.coordinates?l.unavailable:undefined} aria-label={`${l.goTo} ${c.place.name}`} onClick={()=>showWalk(c)}>{l.go} →</button>
+             <button className="day-card-go" disabled={!c.place.coordinates} title={!c.place.coordinates?l.unavailable:undefined} aria-label={`${l.goTo} ${c.place.name}`} aria-haspopup="dialog" onClick={()=>setChoice(c)}>{l.go} →</button>
            </div>
            {isOpen&&<div className="day-card-expanded">
              {c.photo&&<img src={c.photo} alt={c.place.name} loading="lazy" referrerPolicy="no-referrer"/>}
@@ -179,7 +179,23 @@ export function PrivateItinerary({onClose,position,locationError,language}:{onCl
            </div>}
          </article>
        })}</div>
-       {selected&&<Suspense fallback={<div className="walk-loading" role="status">{l.loading}</div>}><GuidedWalk key={launch} card={selected} next={next} position={present} denied={!!locationError} lang={lang} tripId={trip.tripId} onEnd={()=>setGuided(null)} onNext={showWalk} onArrive={arrived}/></Suspense>}
+       <details className="trip-tools"><summary>{l.options}</summary>
+         <div className="trip-date-row"><label>{l.day}<select value={day.date} onChange={e=>{setChosen(e.target.value);setOpen(null);setGuided(null)}}>{trip.days.map(d=><option key={d.date} value={d.date}>{d.date} · {d.title}</option>)}</select></label><button className="trip-secondary" onClick={()=>{setChosen(null);setNow(Date.now());setOpen(null);setGuided(null)}}>{l.today}</button></div>
+         <label>{l.lang}<select value={lang} onChange={e=>{const v=e.target.value as Lang;setLang(v);void saveValue('smarttravel-day-lang',v)}}><option value="en">English</option><option value="es">Español</option><option value="pt">Português</option></select></label>
+         <label className="trip-import">{l.file}<input type="file" disabled={saving} accept=".json,application/json" onChange={e=>{void importFile(e.currentTarget.files?.[0]);e.currentTarget.value=''}}/></label>
+         <p>{l.notice}</p><button className="trip-secondary" disabled={savingRoutes||!navigator.onLine} onClick={()=>{void saveRoutes()}}>{savingRoutes?l.saving:l.save}</button>
+         <OfflineStatus/><button className="trip-secondary" disabled={saving} onClick={()=>{void removeTrip()}}>{l.remove}</button>
+       </details>
+       {day.note&&<details className="trip-tools"><summary>{l.notes}</summary><p>{day.note}</p></details>}
+       <dialog className="walk-chooser" ref={chooser} onClose={()=>setChoice(null)} aria-labelledby="walk-chooser-title">
+         <header><div><h2 id="walk-chooser-title">{mapLabels[0]}</h2><p>{choice?.place.name}</p></div><button className="app-close" aria-label={l.close} onClick={()=>setChoice(null)}><TravelIcon name="close"/></button></header>
+         {choice&&<div className="walk-chooser-options">
+           <button onClick={()=>{setChoice(null);showWalk(choice)}}><TravelIcon name="pin"/>{mapLabels[1]}</button>
+           <a href={maps(choice.place,true)} target="_blank" rel="noopener noreferrer" onClick={()=>setChoice(null)}><TravelIcon name="external"/>{mapLabels[2]}</a>
+         </div>}
+       </dialog>
+       {selected&&createPortal(<Suspense fallback={<div className="walk-loading" role="status">{l.loading}</div>}><GuidedWalk key={launch} card={selected} next={next} position={present} denied={!!locationError} lang={lang} tripId={trip.tripId} onEnd={()=>setGuided(null)} onNext={showWalk} onArrive={arrived}/></Suspense>,document.body)}
+
      </>}
    </div>
  </section>;

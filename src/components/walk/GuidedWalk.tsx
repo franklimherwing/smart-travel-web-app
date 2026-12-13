@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { TravelIcon } from '../TravelIcon';
 import type { DayCard, Lang } from '../../utils/dayCards';
-import { distanceMeters } from '../../utils/privateTrip';
+import { distanceMeters, maps } from '../../utils/privateTrip';
 import { fetchWalk, localRoute, snapToRoute, turnStage, type Coord, type WalkRoute, type Turn } from '../../utils/walkingRoute';
 import type { UserPosition } from '../../hooks/useGeolocation';
 import { useWalkAudio, type Line } from './useWalkAudio';
@@ -24,6 +24,7 @@ export function GuidedWalk({card,next,position,denied,lang,tripId,onEnd,onArrive
   card:DayCard;next:DayCard|null;position:UserPosition|null;denied:boolean;lang:Lang;tripId:string;
   onEnd:()=>void;onArrive:(id:string)=>void;onNext:(card:DayCard)=>void;
 }){
+  const appleLabel={en:'Apple Maps',es:'Mapas de Apple',pt:'Mapas da Apple'}[lang];
   const l=word[lang],audio=useWalkAudio(lang,card.place.name),goal=card.place.coordinates;
   const [route,setRoute]=useState<WalkRoute|null>(()=>position&&goal?localRoute(`${tripId}:${card.id}`,fix(position),goal):null),[problem,setProblem]=useState(false),[loading,setLoading]=useState(false);
   const [arrived,setArrived]=useState(false),[minimized,setMinimized]=useState(false),[follow,setFollow]=useState(true),[heading,setHeading]=useState(0),[attempt,setAttempt]=useState(0);
@@ -112,7 +113,7 @@ export function GuidedWalk({card,next,position,denied,lang,tripId,onEnd,onArrive
     {!minimized&&<>
       {!arrived&&<div className="walk-turn" role="status"><TravelIcon name={turn?.modifier.includes('left')?'left':'right'}/><strong>{turn?instruction(turn,lang):denied?l.permission:problem?l.noroute:loading?l.routing:!position?l.waiting:l.ready}</strong>{distance!==null&&<b>{Math.round(distance)} m</b>}</div>}
       {!arrived&&<Suspense fallback={<p role="status">{l.routing}</p>}><WalkMap position={position?fix(position):null} goal={goal} route={route} bearing={heading} follow={follow}/></Suspense>}
-      {!arrived&&<div className="walk-actions"><button aria-pressed={follow} onClick={()=>{setFollow(!follow);if(!follow){const D=window.DeviceOrientationEvent as typeof DeviceOrientationEvent&{requestPermission?:()=>Promise<string>};void D?.requestPermission?.().catch(()=>null)}}}>{l.follow}</button>{problem&&<button onClick={()=>{started.current=false;setAttempt(v=>v+1)}}>{l.retry}</button>}<button onClick={arrive}>{l.arrive}</button></div>}
+      {!arrived&&<div className="walk-actions"><button aria-pressed={follow} onClick={()=>{setFollow(!follow);if(!follow){const D=window.DeviceOrientationEvent as typeof DeviceOrientationEvent&{requestPermission?:()=>Promise<string>};void D?.requestPermission?.().catch(()=>null)}}}>{l.follow}</button>{problem&&<button onClick={()=>{started.current=false;setAttempt(v=>v+1)}}>{l.retry}</button>}<button onClick={arrive}>{l.arrive}</button><a className="walk-apple" href={maps(card.place,true)} target="_blank" rel="noopener noreferrer">{appleLabel}</a></div>}
       {arrived&&<div className="walk-story">
         {card.photo&&<img src={card.photo} alt={card.place.name} loading="lazy" referrerPolicy="no-referrer"/>}
         <h3>{l.story}</h3>{(audio.line?.kind==='arrival'&&audio.line.text)?<p aria-live="polite">{audio.line.text}</p>:<p>{card.text.arrivalStory||card.note||l.noStory}</p>}

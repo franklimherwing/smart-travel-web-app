@@ -1144,3 +1144,32 @@ button:active { transform: scale(.96); }
 .walk-story{grid-row:2 / 5;overflow:auto;padding:8px;line-height:1.55}.walk-story img{width:100%;max-height:200px;object-fit:cover;border-radius:8px}
 .guided-walk.walk-mini{inset:auto 8px 8px;grid-template-rows:auto auto;border:1px solid #546c61;border-radius:14px;box-shadow:0 2px 15px #172b2566}
 .walk-loading{position:fixed;z-index:2000;inset:0;display:grid;place-items:center;background:#fff;color:#151a16}
+
+/* v0.16.1 iPhone spacing and navigation handoff. */
+.app-shell .quick-more-menu > button{color:#141b18;background:#f0f5f3;min-height:44px;text-align:left;overflow-wrap:anywhere}
+.app-shell .quick-more-menu > button .travel-icon{color:#080808;background:transparent;padding:0}
+.city-picker .city-picker-list>button{grid-template-columns:34px minmax(0,1fr) auto;column-gap:9px}
+.city-picker .city-picker-list>button>span{min-width:0;overflow-wrap:anywhere}
+.city-picker .city-picker-list .travel-icon{justify-self:center}
+.theme-dark .location-title .eyebrow{color:#72c5b6}
+.app-shell .card-itinerary>header{gap:10px}
+.app-shell .card-itinerary>header>div{min-width:0;overflow-wrap:anywhere}
+.app-shell .card-itinerary>header>button{flex:0 0 44px}
+.walk-chooser{position:fixed;inset:auto 10px max(12px,env(safe-area-inset-bottom));width:min(440px,calc(100vw - 20px));max-width:none;margin:0 auto;padding:14px;border:1px solid #6b8379;border-radius:20px;background:#fafaf7;color:#111;box-shadow:0 8px 32px #0005}
+.walk-chooser::backdrop{background:#15251e80}
+.card-itinerary .walk-chooser>header{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:0 0 10px}
+.walk-chooser>header>div{min-width:0;overflow-wrap:anywhere}
+.walk-chooser>header>div p{margin:4px 0 0;color:#43534c}
+.walk-chooser>header>h2,.walk-chooser>header h2{margin:0;font:800 21px system-ui,sans-serif}
+.walk-chooser>header>button{flex:0 0 44px}
+.walk-chooser-options{display:grid;gap:7px}
+.walk-chooser-options>*{display:flex;align-items:center;gap:10px;min-height:48px;padding:7px 10px;text-align:left;background:#e8f4ee;color:#111;font-weight:800;border:1px solid #8a9e95;border-radius:11px;text-decoration:none;cursor:pointer}
+.guided-walk>.walk-header{padding:3px 4px;gap:12px;min-width:0}
+.guided-walk>.walk-header>div{min-width:0;flex:1}
+.guided-walk>.walk-header h2{font:800 clamp(18px,5.2vw,26px)/1.16 system-ui,sans-serif;overflow-wrap:anywhere;color:#101916}
+.guided-walk>.walk-header>button{flex:none;width:auto;min-width:54px;padding-inline:12px;white-space:nowrap}
+.guided-walk .walk-audio>div{min-width:min(100%,108px)}
+.guided-walk .walk-audio>button{white-space:nowrap}
+.walk-map-shell > .walk-map{position:absolute;inset:0;width:100%;height:100%;min-height:160px}
+.guided-walk .travel-icon{color:#080808}
+.walk-actions .walk-apple{display:flex;align-items:center;min-height:44px;padding:4px 8px;border-radius:10px;border:1px solid #49635a;background:#fff;color:#101916;text-decoration:none;font-weight:700}
