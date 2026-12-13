@@ -1173,3 +1173,28 @@ button:active { transform: scale(.96); }
 .walk-map-shell > .walk-map{position:absolute;inset:0;width:100%;height:100%;min-height:160px}
 .guided-walk .travel-icon{color:#080808}
 .walk-actions .walk-apple{display:flex;align-items:center;min-height:44px;padding:4px 8px;border-radius:10px;border:1px solid #49635a;background:#fff;color:#101916;text-decoration:none;font-weight:700}
+
+/* Map controls: one category toggle, a larger title, and readable location choices. */
+.location-title strong{font-size:clamp(20px,5.8vw,25px);line-height:1.04}
+.location-title .eyebrow{line-height:1.05}
+@media(max-width:350px){.location-pill--with-language{gap:4px;padding-inline:5px}.header-language button{padding-inline:4px}.location-title strong{font-size:19px}}
+.gps-marker-target{width:44px;height:44px;border:0;padding:0;background:transparent;display:grid;place-items:center;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+.gps-marker-glyph{display:grid;place-items:center;width:17px;height:17px;border-radius:50%;background:#007aff;border:2.5px solid white;box-shadow:0 1px 5px #0e458b7a;color:#111;box-sizing:border-box}
+.gps-marker-glyph--male,.gps-marker-glyph--female{width:35px;height:35px;background:#fcfcfc;position:relative;font-size:23px;border-color:#007aff;line-height:1;padding-left:4px}
+.gps-marker-pack{position:absolute;font-size:13px;left:-3px;top:7px}
+.gps-marker-target:focus-visible{outline:2px solid #007aff;border-radius:50%}
+.location-marker-dialog{position:fixed;inset:auto 10px max(16px,env(safe-area-inset-bottom));width:min(380px,calc(100% - 20px));max-width:none;margin:0 auto;border:1px solid #6a847a;border-radius:20px;padding:12px;background:#fafaf7;color:#111}
+.location-marker-dialog::backdrop{background:#15251e80}
+.location-marker-dialog header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px}
+.location-marker-dialog h2{margin:0;font:700 22px Georgia,serif}
+.location-marker-dialog button{min-height:44px;min-width:44px;background:white;color:#111;border:1px solid #87978b;border-radius:12px;cursor:pointer}
+.location-marker-dialog>button{display:flex;align-items:center;gap:10px;width:100%;margin-top:5px;padding:5px 10px;text-align:left;font-weight:650}
+.location-marker-dialog>button[aria-pressed=true]{background:#e2f1e9;border-color:#0f766e}
+.location-marker-dialog>button span{width:53px;white-space:nowrap}
+.map-category-options{position:absolute;top:0;right:calc(100% + 6px);display:grid;gap:3px;min-width:148px;padding:6px;background:#fafaf7;color:#101916;border:1px solid #83988d;border-radius:15px;box-shadow:0 6px 20px #0004}
+.map-category-options label{display:flex;align-items:center;gap:8px;min-height:41px;padding:0 8px;white-space:nowrap;font-size:13px;cursor:pointer}
+.map-category-options input[type=checkbox]{width:17px;height:17px;accent-color:#0f766e;margin:0}
+.map-category-options .travel-icon{flex:0 0 17px}
+.app-shell .category-rail .category-done{width:auto;height:auto;min-height:42px;border-radius:10px;display:grid;background:#e6f1ec;color:#111;box-shadow:none;font-weight:750}
+.explore-backdrop{position:absolute;inset:0;z-index:1449;background:#15251e36}
+.walk-route-disclosure{display:block;color:#43534c!important;font-size:12px;line-height:1.35}

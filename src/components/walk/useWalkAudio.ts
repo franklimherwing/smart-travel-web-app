@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Lang } from '../../utils/dayCards';
-export type Line={kind:'turn'|'journey'|'arrival';text:string;file?:string};
+export type Line={kind:'turn'|'journey'|'arrival';text:string;file?:string;language?:Lang;title?:string};
 let mediaPlayer:HTMLAudioElement|null=null;
 export function primeWalkAudio(){
   if(mediaPlayer)return;
@@ -27,8 +27,9 @@ export function useWalkAudio(language:Lang,title:string){
     function speak(){
       if(started!==token.current)return;
       if(!window.speechSynthesis){failed();return}
-      const u=new SpeechSynthesisUtterance(x.text);u.lang=locale[language];u.rate=x.kind==='turn'?1.06:.92;
-      const voice=window.speechSynthesis.getVoices().find(v=>v.localService&&v.lang.toLowerCase().startsWith(language));
+      const voiceLanguage=x.language??language;
+      const u=new SpeechSynthesisUtterance(x.text);u.lang=locale[voiceLanguage];u.rate=x.kind==='turn'?1.06:.92;
+      const voice=window.speechSynthesis.getVoices().find(v=>v.localService&&v.lang.toLowerCase().startsWith(voiceLanguage));
       if(voice)u.voice=voice;
       speech.current=u;u.onend=done;u.onerror=failed;window.speechSynthesis.speak(u);
     }

@@ -6,6 +6,10 @@ import { fetchWalk, localRoute, snapToRoute, turnStage, type Coord, type WalkRou
 import type { UserPosition } from '../../hooks/useGeolocation';
 import { useWalkAudio, type Line } from './useWalkAudio';
 
+import type { POI } from '../../types/poi';
+import type { MarkerStyle } from '../map/LocationMarker';
+import { findWalkLandmark } from '../../utils/walkLandmarks';
+
 const WalkMap=lazy(()=>import('./WalkMap').then(m=>({default:m.WalkMap})));
 const word={
  en:{end:'End',follow:'Follow',pause:'Pause',play:'Play',repeat:'Repeat',arrive:'I’m here',arrived:'You arrived',next:'Next stop',waiting:'Waiting for GPS…',routing:'Finding a walking route…',ready:'Follow the walking route',noroute:'No walking route available. The destination pin and guide are still available.',offline:'Offline route saved',retry:'Retry route',intro:'Let’s walk to',journey:'On the way',story:'Arrival story',turn:'Directions',needplay:'Tap Play to start the audio.',noStory:'No full tour has been added for this stop yet.',done:'Tour complete',permission:'Allow location in your browser settings, or tap I’m here.',browse:'Day cards',return:'Back to walk',distance:'remaining'},
@@ -20,8 +24,8 @@ function instruction(t:Turn,lang:Lang){
   return road?`${base} ${{en:'onto',es:'hacia',pt:'na'}[lang]} ${road}`:base;
 }
 const fix=(p:UserPosition):Coord=>({latitude:p.lat,longitude:p.lng});
-export function GuidedWalk({card,next,position,denied,lang,tripId,onEnd,onArrive,onNext}:{
-  card:DayCard;next:DayCard|null;position:UserPosition|null;denied:boolean;lang:Lang;tripId:string;
+export function GuidedWalk({card,next,position,denied,lang,tripId,landmarks,markerStyle,onEnd,onArrive,onNext}:{
+  card:DayCard;next:DayCard|null;position:UserPosition|null;denied:boolean;lang:Lang;tripId:string;landmarks:POI[];markerStyle:MarkerStyle;
   onEnd:()=>void;onArrive:(id:string)=>void;onNext:(card:DayCard)=>void;
 }){
   const appleLabel={en:'Apple Maps',es:'Mapas de Apple',pt:'Mapas da Apple'}[lang];
@@ -29,6 +33,7 @@ export function GuidedWalk({card,next,position,denied,lang,tripId,onEnd,onArrive
   const [route,setRoute]=useState<WalkRoute|null>(()=>position&&goal?localRoute(`${tripId}:${card.id}`,fix(position),goal):null),[problem,setProblem]=useState(false),[loading,setLoading]=useState(false);
   const [arrived,setArrived]=useState(false),[minimized,setMinimized]=useState(false),[follow,setFollow]=useState(true),[heading,setHeading]=useState(0),[attempt,setAttempt]=useState(0);
   const activeRequest=useRef<AbortController|null>(null),started=useRef(false),arrivalRef=useRef(false),lastFact=useRef(Date.now()),factIndex=useRef(0),spoken=useRef(new Set<string>()),offAt=useRef(0),lastReroute=useRef(0),progress=useRef(0);
+  const began=useRef(Date.now()),heard=useRef(new Set<string>());
   const exact=position&&position.accuracy<=60&&Date.now()-position.timestamp<25_000?position:null;
   const snapped=useMemo(()=>route&&exact?snapToRoute(route,fix(exact)):null,[route,exact]);
   const along=snapped&&snapped.off<=40?Math.max(progress.current,snapped.at):progress.current;
@@ -100,9 +105,18 @@ export function GuidedWalk({card,next,position,denied,lang,tripId,onEnd,onArrive
         return;
       }
     }
-    if((distance===null||distance>120)&&!audio.playing&&!audio.paused&&Date.now()-lastFact.current>=150_000){
+    if((distance!==null&&distance<=120)||audio.playing||audio.paused||audio.blocked)return;
+    const now=Date.now(),elapsed=now-lastFact.current;
+    if(now-began.current>=12_000&&(!heard.current.size&&!factIndex.current||elapsed>=60_000)){
+      const place=findWalkLandmark(landmarks,exact,{lat:goal.latitude,lng:goal.longitude},card.place.name,heard.current,lang);
+      if(place){
+        heard.current.add(place.key);lastFact.current=now;
+        audio.announce({kind:'journey',text:place.text,language:place.voiceLang,title:place.title});return;
+      }
+    }
+    if(elapsed>=150_000){
       const i=factIndex.current,text=card.text.journeyFacts?.[i];
-      if(text){lastFact.current=Date.now();factIndex.current++;audio.announce({kind:'journey',text,file:card.text.audio?.journey?.[i]||undefined})}
+      if(text){lastFact.current=now;factIndex.current++;audio.announce({kind:'journey',text,file:card.text.audio?.journey?.[i]||undefined})}
     }
   },[exact,goal,route,snapped,along,turn,distance]);
 
@@ -112,7 +126,7 @@ export function GuidedWalk({card,next,position,denied,lang,tripId,onEnd,onArrive
     <header className="walk-header"><div><small>{arrived?l.arrived:l.journey}</small><h2>{card.place.name}</h2></div><button onClick={()=>{audio.stop();onEnd()}}>{l.end}</button></header>
     {!minimized&&<>
       {!arrived&&<div className="walk-turn" role="status"><TravelIcon name={turn?.modifier.includes('left')?'left':'right'}/><strong>{turn?instruction(turn,lang):denied?l.permission:problem?l.noroute:loading?l.routing:!position?l.waiting:l.ready}</strong>{distance!==null&&<b>{Math.round(distance)} m</b>}</div>}
-      {!arrived&&<Suspense fallback={<p role="status">{l.routing}</p>}><WalkMap position={position?fix(position):null} goal={goal} route={route} bearing={heading} follow={follow}/></Suspense>}
+      {!arrived&&<Suspense fallback={<p role="status">{l.routing}</p>}><WalkMap position={position?fix(position):null} goal={goal} route={route} bearing={heading} follow={follow} markerStyle={markerStyle}/></Suspense>}
       {!arrived&&<div className="walk-actions"><button aria-pressed={follow} onClick={()=>{setFollow(!follow);if(!follow){const D=window.DeviceOrientationEvent as typeof DeviceOrientationEvent&{requestPermission?:()=>Promise<string>};void D?.requestPermission?.().catch(()=>null)}}}>{l.follow}</button>{problem&&<button onClick={()=>{started.current=false;setAttempt(v=>v+1)}}>{l.retry}</button>}<button onClick={arrive}>{l.arrive}</button><a className="walk-apple" href={maps(card.place,true)} target="_blank" rel="noopener noreferrer">{appleLabel}</a></div>}
       {arrived&&<div className="walk-story">
         {card.photo&&<img src={card.photo} alt={card.place.name} loading="lazy" referrerPolicy="no-referrer"/>}
@@ -120,7 +134,7 @@ export function GuidedWalk({card,next,position,denied,lang,tripId,onEnd,onArrive
       </div>}
     </>}
     <footer className="walk-audio">
-      <div><strong>{activeLabel}</strong>{remaining!==null&&!arrived&&<span>{Math.round(remaining)} m · {min} min {l.distance}</span>}{audio.blocked&&<span>{l.needplay}</span>}</div>
+      <div><strong>{activeLabel}</strong>{audio.line?.title&&<span>{audio.line.title}</span>}{remaining!==null&&!arrived&&<span>{Math.round(remaining)} m · {min} min {l.distance}</span>}{audio.blocked&&<span>{l.needplay}</span>}</div>
       <button onClick={()=>{if(audio.line)audio.toggle();else if(!arrived)audio.announce({kind:'journey',text:card.text.journeyFacts?.[0]??`${l.intro} ${card.place.name}.`})}} aria-label={audio.playing&&!audio.paused?l.pause:l.play}><TravelIcon name={audio.playing&&!audio.paused?'pause':'play'}/></button>
       <button onClick={audio.repeat} disabled={!audio.line}>{l.repeat}</button>
       {arrived&&<button onClick={()=>setMinimized(v=>!v)}>{minimized?l.return:l.browse}</button>}

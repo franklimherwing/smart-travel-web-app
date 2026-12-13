@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { TravelIcon, categoryIcon } from '../TravelIcon';
 import { categoryLabel, categoryOf, matchesCategory, type PlaceCategory } from '../../data/categories';
@@ -18,10 +18,15 @@ export function ExplorePanel({pois,savedIds,onSelect,onClose,hasGps,exploringOth
 }){
   const [mode,setMode]=useState<Mode>('all');
   const es=language==='es';
+  useEffect(()=>{
+    const escape=(e:KeyboardEvent)=>{if(e.key==='Escape')onClose()};
+    window.addEventListener('keydown',escape);
+    return()=>window.removeEventListener('keydown',escape);
+  },[onClose]);
   const shown=pois.filter(p=>mode==='saved'?savedIds.includes(p.id):mode==='all'||matchesCategory(p,mode));
   const modes:Mode[]=['all','history','food','stories','facts','nature','saved'];
   const labels:Record<Mode,string>=es?{all:'Todo',history:'Historia',food:'Comida',stories:'Historias',facts:'Datos',nature:'Naturaleza',saved:'Guardados'}:{all:'All',history:'History',food:'Food',stories:'Stories',facts:'Facts',nature:'Nature',saved:'Saved'};
-  return <motion.section className="explore-panel" initial={{y:'100%'}} animate={{y:0}} exit={{y:'100%'}} aria-label={es?'Explorar':'Explore places'}>
+  return <><div className="explore-backdrop" onClick={onClose} aria-hidden="true"/><motion.section className="explore-panel" initial={{y:'100%'}} animate={{y:0}} exit={{y:'100%'}} aria-label={es?'Explorar':'Explore places'}>
     <header>
       <div>
         <small>{es?'EXPLORAR':'EXPLORE'}</small>
@@ -39,7 +44,7 @@ export function ExplorePanel({pois,savedIds,onSelect,onClose,hasGps,exploringOth
         <p role="status">{nearby.status==='loading'?(es?'Buscando lugares cercanos…':'Finding nearby places…'):
           nearby.status==='error'?(es?'No se pudieron cargar más lugares. Puedes ver los de la guía.':'Couldn’t load more places. Guide places are still available.'):
           (es?`${nearby.extraCount} lugares adicionales de Wikipedia`:`${nearby.extraCount} extra places from Wikipedia`)}</p>
-        <div>{nearby.status==='error'&&<button onClick={nearby.retry}>{es?'Reintentar':'Retry'}</button>}<button onClick={()=>nearby.update(false)}>{es?'Desactivar búsqueda en línea':'Turn off online discovery'}</button></div>
+        <div>{nearby.status==='ready'&&<button onClick={onClose}>{es?'Ver en el mapa':'Show on map'}</button>}{nearby.status==='error'&&<button onClick={nearby.retry}>{es?'Reintentar':'Retry'}</button>}<button onClick={()=>nearby.update(false)}>{es?'Desactivar búsqueda en línea':'Turn off online discovery'}</button></div>
       </>}
     </aside>}
     <div className="explore-filters">{modes.map(m=><button className={mode===m?'active':''} aria-pressed={mode===m} onClick={()=>setMode(m)} key={m}>{labels[m]}</button>)}</div>
@@ -55,5 +60,5 @@ export function ExplorePanel({pois,savedIds,onSelect,onClose,hasGps,exploringOth
         </div><TravelIcon name="right"/></button>;
       })}
     </div>:<div className="empty-state">{mode==='saved'?(es?'Aún no has guardado lugares aquí.':'No saved places here yet.'):(es?'No hay lugares en esta categoría.':'No places in this category.')}</div>}
-  </motion.section>;
+  </motion.section></>;
 }

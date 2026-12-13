@@ -4,8 +4,10 @@ import { CircleMarker, MapContainer, Polyline, TileLayer, useMap } from 'react-l
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { Coord, WalkRoute } from '../../utils/walkingRoute';
 
+import { LocationMarker, paintLocationGlyph, type MarkerStyle } from '../map/LocationMarker';
+
 const coord=(x:Coord):[number,number]=>[x.longitude,x.latitude];
-export function WalkMap({position,goal,route,bearing,follow}:{position:Coord|null;goal:Coord;route:WalkRoute|null;bearing:number;follow:boolean}){
+export function WalkMap({position,goal,route,bearing,follow,markerStyle}:{position:Coord|null;goal:Coord;route:WalkRoute|null;bearing:number;follow:boolean;markerStyle:MarkerStyle}){
   const node=useRef<HTMLDivElement>(null),map=useRef<MapLibreMap|null>(null);
   const marker=useRef<maplibregl.Marker|null>(null);
   const [ready,setReady]=useState(false),[failed,setFailed]=useState(false);
@@ -47,13 +49,14 @@ export function WalkMap({position,goal,route,bearing,follow}:{position:Coord|nul
   useEffect(()=>{
     const m=map.current;if(!m||!position)return;
     if(!marker.current){
-      const dot=document.createElement('span');dot.className='walk-blue-dot';dot.setAttribute('aria-label','Your location');
+      const dot=document.createElement('span');dot.setAttribute('aria-label','Your location');dot.append(document.createElement('span'));
       marker.current=new maplibregl.Marker({element:dot}).setLngLat(coord(position)).addTo(m);
     }else marker.current.setLngLat(coord(position));
+    paintLocationGlyph(marker.current.getElement().firstElementChild!,markerStyle);
     if(follow&&!m.isMoving())m.easeTo({center:coord(position),bearing,duration:600});
-  },[position,bearing,follow,ready]);
+  },[position,bearing,follow,ready,markerStyle]);
   return <div className="walk-map-shell" data-renderer={failed?'leaflet':'maplibre'}>
-    {failed?<FallbackMap position={position} goal={goal} route={route} follow={follow}/>:<div ref={node} className="walk-map" aria-label="Walking route map"/>}
+    {failed?<FallbackMap position={position} goal={goal} route={route} follow={follow} markerStyle={markerStyle}/>:<div ref={node} className="walk-map" aria-label="Walking route map"/>}
     <a className="walk-fix-map" href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener noreferrer">Fix the map</a>
   </div>;
 }
@@ -70,12 +73,12 @@ function FallbackMove({position,route,follow}:{position:Coord|null;route:WalkRou
   },[m,position,follow,route]);
   return null;
 }
-function FallbackMap({position,goal,route,follow}:{position:Coord|null;goal:Coord;route:WalkRoute|null;follow:boolean}){
+function FallbackMap({position,goal,route,follow,markerStyle}:{position:Coord|null;goal:Coord;route:WalkRoute|null;follow:boolean;markerStyle:MarkerStyle}){
   return <MapContainer center={latLng(goal)} zoom={15} zoomControl={false} className="walk-map" aria-label="Walking route map">
     <TileLayer url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" attribution="© OpenStreetMap contributors"/>
     {route&&<><Polyline positions={route.path.map(latLng)} pathOptions={{color:'#fff',weight:9}}/><Polyline positions={route.path.map(latLng)} pathOptions={{color:'#0f766e',weight:6}}/></>}
     <CircleMarker center={latLng(goal)} radius={8} pathOptions={{color:'#fff',weight:2,fillColor:'#0f766e',fillOpacity:1}}/>
-    {position&&<CircleMarker center={latLng(position)} radius={8} pathOptions={{color:'#fff',weight:2,fillColor:'#1671f4',fillOpacity:1}}/>}
+    {position&&<LocationMarker at={latLng(position)} style={markerStyle}/>}
     <FallbackMove position={position} route={route} follow={follow}/>
   </MapContainer>;
 }

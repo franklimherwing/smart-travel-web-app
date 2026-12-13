@@ -9,6 +9,8 @@ import { displayPrice, makeCards, priceTotals, walkMetrics, type DayCard, type L
 import { primeWalkAudio } from './walk/useWalkAudio';
 import { fetchWalk } from '../utils/walkingRoute';
 import type { UserPosition } from '../hooks/useGeolocation';
+import type { POI } from '../types/poi';
+import type { MarkerStyle } from './map/LocationMarker';
 const GuidedWalk=lazy(()=>import('./walk/GuidedWalk').then(m=>({default:m.GuidedWalk})));
 const STORAGE='smarttravel-private-trip-v1', OLD='smarttravel-private-arrivals-v1';
 type Checks=Record<string,boolean>;
@@ -24,7 +26,7 @@ const words={
  pt:{title:'Meu itinerário',close:'Fechar itinerário',loading:'Carregando o itinerário…',empty:'Nenhum itinerário está salvo nesta cópia. Adicione uma vez pelo aplicativo Arquivos.',file:'Importar itinerário (.json)',guide:'Abrir o guia original da Europa',today:'Hoje',day:'Dia de viagem',lang:'Idioma do itinerário',see:'VOCÊ VAI VER',eat:'VOCÊ VAI COMER',drink:'VOCÊ VAI BEBER',free:'GRÁTIS',missing:'Sem preço',total:'Total do dia',estimate:'Somente custos conhecidos',stops:'paradas',of:'de',story:'História',facts:'Curiosidades',tip:'Não perca',go:'IR',visited:'Desmarcar',unvisited:'Marcar chegada',arrival:'Você chegou a',manual:'Localização indisponível. Marque a chegada manualmente ou permita a localização no navegador.',ticket:'Ingresso reservado',options:'Opções do dia e arquivo',remind:'Lembrete no calendário',save:'Salvar rotas conhecidas para uso offline',saving:'Salvando rota…',saved:'Rotas a pé salvas',cant:'Nenhuma rota adicional foi salva.',notice:'IR calcula uma rota a pé no Smart Travel. O serviço recebe a origem e o destino.',imported:'Itinerário carregado.',error:'Não foi possível ler o itinerário. Selecione um JSON válido do Smart Travel com menos de 1 MB.',remove:'Remover itinerário local',removed:'O itinerário foi removido deste aplicativo.',notes:'Notas do dia',cal:'Salve o arquivo baixado no calendário.',unavailable:'Sem coordenadas exatas',goTo:'Leve-me a',meals:{breakfast:'CAFÉ DA MANHÃ',lunch:'ALMOÇO',dinner:'JANTAR',snack:'LANCHE'}},
 } as const;
 
-export function PrivateItinerary({onClose,position,locationError,language}:{onClose:()=>void;position:UserPosition|null;locationError:string|null;language:string}){
+export function PrivateItinerary({onClose,position,locationError,language,narrationPlaces,markerStyle}:{onClose:()=>void;position:UserPosition|null;locationError:string|null;language:string;narrationPlaces:POI[];markerStyle:MarkerStyle}){
  const initial=language==='es'?'es':'en';
  const [lang,setLang]=useState<Lang>(()=>{const v=readLocal('smarttravel-day-lang');return v==='es'||v==='pt'||v==='en'?v:initial});
  const l=words[lang];
@@ -146,10 +148,8 @@ export function PrivateItinerary({onClose,position,locationError,language}:{onCl
      {checksReady&&trip&&day&&<>
        <div className="day-progress">
          <strong>{new Intl.DateTimeFormat(lang,{weekday:'long',month:'short',day:'numeric',timeZone:'UTC'}).format(new Date(day.date+'T12:00Z'))} · {day.title}</strong>
-         <div><span>{completed} {l.of} {cards.length} {l.stops}</span><b>{l.total} {totals.value?'≈ '+totals.value:'—'}</b></div>
+         <div><span>{completed} {l.of} {cards.length} {l.stops}</span><b>{l.total} {totals.value&&!(totals.missing>0&&!cards.some(c=>c.price&&c.price.amount>0))?'≈ '+totals.value:'—'}</b></div>
          <progress aria-label={`${completed} ${l.of} ${cards.length} ${l.stops}`} value={completed} max={Math.max(1,cards.length)}/>
-         {totals.missing>0&&<p className="day-cost-note">{l.estimate}</p>}
-         <p className="day-cost-note">{l.notice} <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noreferrer">FOSSGIS · OSRM</a></p>
        </div>
        {locationError&&<p>{l.manual}</p>}
        <div className="day-card-list">{cards.map((c,index)=>{
@@ -183,7 +183,7 @@ export function PrivateItinerary({onClose,position,locationError,language}:{onCl
          <div className="trip-date-row"><label>{l.day}<select value={day.date} onChange={e=>{setChosen(e.target.value);setOpen(null);setGuided(null)}}>{trip.days.map(d=><option key={d.date} value={d.date}>{d.date} · {d.title}</option>)}</select></label><button className="trip-secondary" onClick={()=>{setChosen(null);setNow(Date.now());setOpen(null);setGuided(null)}}>{l.today}</button></div>
          <label>{l.lang}<select value={lang} onChange={e=>{const v=e.target.value as Lang;setLang(v);void saveValue('smarttravel-day-lang',v)}}><option value="en">English</option><option value="es">Español</option><option value="pt">Português</option></select></label>
          <label className="trip-import">{l.file}<input type="file" disabled={saving} accept=".json,application/json" onChange={e=>{void importFile(e.currentTarget.files?.[0]);e.currentTarget.value=''}}/></label>
-         <p>{l.notice}</p><button className="trip-secondary" disabled={savingRoutes||!navigator.onLine} onClick={()=>{void saveRoutes()}}>{savingRoutes?l.saving:l.save}</button>
+         {totals.missing>0&&<p>{l.estimate}</p>}<p>{l.notice} <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noreferrer">FOSSGIS · OSRM</a></p><button className="trip-secondary" disabled={savingRoutes||!navigator.onLine} onClick={()=>{void saveRoutes()}}>{savingRoutes?l.saving:l.save}</button>
          <OfflineStatus/><button className="trip-secondary" disabled={saving} onClick={()=>{void removeTrip()}}>{l.remove}</button>
        </details>
        {day.note&&<details className="trip-tools"><summary>{l.notes}</summary><p>{day.note}</p></details>}
@@ -192,9 +192,10 @@ export function PrivateItinerary({onClose,position,locationError,language}:{onCl
          {choice&&<div className="walk-chooser-options">
            <button onClick={()=>{setChoice(null);showWalk(choice)}}><TravelIcon name="pin"/>{mapLabels[1]}</button>
            <a href={maps(choice.place,true)} target="_blank" rel="noopener noreferrer" onClick={()=>setChoice(null)}><TravelIcon name="external"/>{mapLabels[2]}</a>
+           <small className="walk-route-disclosure">{l.notice}</small>
          </div>}
        </dialog>
-       {selected&&createPortal(<Suspense fallback={<div className="walk-loading" role="status">{l.loading}</div>}><GuidedWalk key={launch} card={selected} next={next} position={present} denied={!!locationError} lang={lang} tripId={trip.tripId} onEnd={()=>setGuided(null)} onNext={showWalk} onArrive={arrived}/></Suspense>,document.body)}
+       {selected&&createPortal(<Suspense fallback={<div className="walk-loading" role="status">{l.loading}</div>}><GuidedWalk key={launch} card={selected} next={next} position={present} denied={!!locationError} lang={lang} tripId={trip.tripId} landmarks={narrationPlaces} markerStyle={markerStyle} onEnd={()=>setGuided(null)} onNext={showWalk} onArrive={arrived}/></Suspense>,document.body)}
 
      </>}
    </div>
