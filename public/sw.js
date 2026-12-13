@@ -1,4 +1,4 @@
-const CACHE = 'smart-travel-v0.15.9';
+const CACHE = 'smart-travel-v0.16.0';
 const CORE = ['/', '/index.html', '/manifest.webmanifest'];
 async function prepare(){
  const cache=await caches.open(CACHE);
@@ -18,6 +18,18 @@ self.addEventListener('message',event=>{
 self.addEventListener('fetch',event=>{
  const url=new URL(event.request.url);
  if(event.request.method!=='GET'||url.origin!==self.location.origin||url.pathname.startsWith('/api/')||url.pathname.startsWith('/.netlify/functions/'))return;
+ if(url.pathname.startsWith('/city-packs/')&&url.pathname.endsWith('.mp3')){
+   event.respondWith((async()=>{
+     const cache=await caches.open('smartwalk-citypack-v1');
+     const hit=await cache.match(url.href);
+     if(!hit)return fetch(event.request);
+     const range=/^bytes=(\d+)-(\d*)$/.exec(event.request.headers.get('range')||'');
+     if(!range)return hit;
+     const bytes=await hit.arrayBuffer(),start=Number(range[1]),end=range[2]?Math.min(Number(range[2]),bytes.byteLength-1):bytes.byteLength-1;
+     if(start>end||start>=bytes.byteLength)return new Response(null,{status:416,headers:{'Content-Range':`bytes */${bytes.byteLength}`}});
+     return new Response(bytes.slice(start,end+1),{status:206,headers:{'Content-Type':'audio/mpeg','Content-Length':String(end-start+1),'Content-Range':`bytes ${start}-${end}/${bytes.byteLength}`,'Accept-Ranges':'bytes'}});
+   })());return;
+ }
  if(event.request.mode==='navigate'){event.respondWith(fetch(event.request).catch(async()=>await caches.match('/index.html')||Response.error()));return}
  event.respondWith((async()=>{const cache=await caches.open(CACHE);const cached=await cache.match(event.request);if(cached)return cached;const response=await fetch(event.request);if(response.ok&&url.pathname.startsWith('/assets/'))await cache.put(event.request,response.clone());return response})());
 });

@@ -45,7 +45,7 @@ export function DestinationPicker({open,onClose,language,current,preferred,saved
   const pick=(id:string)=>{onChoose(id);onClose()};
   const add=(p:SavedPlace)=>{if(onAdd(p)){onClose()}else setSaveError(true)};
   return <dialog className="city-picker destination-picker" ref={dialog} onClose={onClose} aria-labelledby="city-picker-title">
-    <header><h2 id="city-picker-title">{es?'¿A dónde vamos?':'Where to next?'}</h2><button className="app-close" aria-label={es?'Cerrar':'Close'} onClick={onClose}>×</button></header>
+    <header><h2 id="city-picker-title">{es?'¿A dónde vamos?':'Where to next?'}</h2><button className="app-close" aria-label={es?'Cerrar':'Close'} onClick={onClose}><TravelIcon name="close"/></button></header>
     <form className="destination-search" onSubmit={submit}>
       <label htmlFor="place-query">{es?'Buscar ciudades o lugares':'Search cities or places'}</label>
       <div><input id="place-query" value={query} onChange={e=>update(e.target.value)} maxLength={100} placeholder={es?'Ej. Atenas':'e.g. Athens'} type="search" autoComplete="off"/><button type="submit" className="search-submit" disabled={q.length<2||status==='loading'}><TravelIcon name="search"/><span>{es?'Buscar en línea':'Search online'}</span></button></div>

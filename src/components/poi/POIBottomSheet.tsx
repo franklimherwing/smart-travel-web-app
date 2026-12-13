@@ -1,3 +1,4 @@
+import { TravelIcon, categoryIcon } from '../TravelIcon';
 import { categoryLabel, categoryOf } from '../../data/categories';
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
@@ -142,11 +143,11 @@ export function POIBottomSheet({
       aria-label={`Details for ${poi.name}`}
     >
       <div className="sheet-handle" />
-      <button className={`favorite-corner ${saved ? "saved" : ""}`} onClick={onToggleSaved} aria-label={saved ? "Remove from favorites" : "Add to favorites"}>{saved ? "★" : "☆"}</button>
-      <button className="sheet-close" onClick={onClose} aria-label="Close place details">×</button>
+      <button className={`favorite-corner ${saved ? "saved" : ""}`} onClick={onToggleSaved} aria-pressed={saved} aria-label={saved ? "Remove from favorites" : "Add to favorites"}><TravelIcon name="star" solid={saved}/></button>
+      <button className="sheet-close" onClick={onClose} aria-label="Close place details"><TravelIcon name="close"/></button>
 
       <div className="poi-title-row">
-        <div className="poi-hero-icon" aria-hidden="true">{poi.emoji}</div>
+        <div className="poi-hero-icon" aria-hidden="true"><TravelIcon name={categoryIcon(categoryOf(poi))}/></div>
         <div>
           <span className="poi-category">{categoryLabel(categoryOf(poi), language)}</span>
           <h2>{displayName}</h2>
@@ -159,28 +160,28 @@ export function POIBottomSheet({
 
 
       {(previousPOI || nextPOI) && <div className="poi-skip-nav">
-        <button onClick={onPreviousPOI} disabled={!previousPOI} aria-label={language==='es'?'Lugar anterior':'Previous place'}>←</button>
+        <button onClick={onPreviousPOI} disabled={!previousPOI} aria-label={language==='es'?'Lugar anterior':'Previous place'}><TravelIcon name="left"/></button>
         <span>{language==='es'?'Cambiar lugar':'Switch place'}</span>
-        <button onClick={onNextPOI} disabled={!nextPOI} aria-label={language==='es'?'Siguiente lugar':'Next place'}>→</button>
+        <button onClick={onNextPOI} disabled={!nextPOI} aria-label={language==='es'?'Siguiente lugar':'Next place'}><TravelIcon name="right"/></button>
       </div>}
 
       <p className="poi-description">{displayShort} {spanishMissing&&<small className="english-only-badge">{t(language,'englishOnly')}</small>}</p>
 
       <div className="poi-actions four">
         <button onClick={listen} aria-live="polite" aria-busy={loadingSpeech} className={speaking ? 'listening' : ''}>
-          <span>{loadingSpeech ? '◌' : speaking ? '⏹' : '🎧'}</span>
+          <TravelIcon name={loadingSpeech?'loading':speaking?'stop':'headphones'}/>
           <strong>{loadingSpeech ? (language === 'es' ? 'Cargando audio…' : 'Loading audio…') : speaking ? (language === 'es' ? 'Reproduciendo · detener' : 'Playing · stop') : speechError ? (language === 'es' ? 'Reintentar audio' : 'Retry audio') : (language === 'es' ? 'Escuchar' : 'Listen')}</strong>
         </button>
         <button onClick={() => setExpanded(value => !value)}>
-          <span>📖</span>
+          <TravelIcon name="book"/>
           <strong>{expanded ? (language === 'es' ? 'Menos' : 'Less') : (language === 'es' ? 'Historia' : 'Full Story')}</strong>
         </button>
         <button onClick={onAskAI}>
-          <span>✦</span>
+          <TravelIcon name="spark"/>
           <strong>{language === 'es' ? 'Preguntar IA' : 'Ask AI'}</strong>
         </button>
         <button onClick={directions}>
-          <span>↗</span>
+          <TravelIcon name="external"/>
           <strong>{language === 'es' ? 'Cómo llegar' : 'Directions'}</strong>
         </button>
       </div>
@@ -193,7 +194,7 @@ export function POIBottomSheet({
           <p>{displayLong}</p>
           <h3>{language === 'es' ? 'Datos interesantes' : 'Quick facts'}</h3>
           {displayFacts.length ? <ul>{displayFacts.map(fact => <li key={fact}>{fact}</li>)}</ul> : <p>{language === 'es' ? 'No hay datos disponibles.' : 'No facts available.'}</p>}
-          {kidMode && displayFacts[0] && <><h3>{t(language,'kidFact')}</h3><p>{displayFacts[0]}</p></>}<div className="story-feedback"><span>{t(language,'storyHelpful')}</span><button className={feedback==='up'?'active':''} onClick={()=>{localStorage.setItem(feedbackKey,'up');setFeedback('up')}}>👍</button><button className={feedback==='down'?'active':''} onClick={()=>{localStorage.setItem(feedbackKey,'down');setFeedback('down')}}>👎</button>{feedback&&<small>{t(language,'thanksFeedback')}</small>}</div><h3>{language === 'es' ? 'Fuentes' : 'Sources'}</h3>
+          {kidMode && displayFacts[0] && <><h3>{t(language,'kidFact')}</h3><p>{displayFacts[0]}</p></>}<div className="story-feedback"><span>{t(language,'storyHelpful')}</span><button className={feedback==='up'?'active':''} onClick={()=>{localStorage.setItem(feedbackKey,'up');setFeedback('up')}} aria-label={language==='es'?'Sí, útil':'Helpful'}><TravelIcon name="like"/></button><button className={feedback==='down'?'active':''} onClick={()=>{localStorage.setItem(feedbackKey,'down');setFeedback('down')}} aria-label={language==='es'?'No fue útil':'Not helpful'}><TravelIcon name="like" reversed/></button>{feedback&&<small>{t(language,'thanksFeedback')}</small>}</div><h3>{language === 'es' ? 'Fuentes' : 'Sources'}</h3>
           <div className="poi-sources">
             {poi.sources.map(source => (
               <a key={source.url} href={source.url} target="_blank" rel="noreferrer">{source.label} ↗</a>
@@ -206,19 +207,19 @@ export function POIBottomSheet({
 
       {nextPOI && (
         <button className="next-stop-card next-stop-button" onClick={onNextPOI}>
-          <span>🧭</span>
+          <TravelIcon name="pin"/>
           <div>
             <small>{language === 'es' ? 'PRÓXIMA PARADA CERCANA' : 'NEXT NEARBY STOP'}</small>
-            <strong>{nextPOI.emoji} {language === 'es' && nextPOI.nameEs ? nextPOI.nameEs : nextPOI.name}</strong>
+            <strong>{language === 'es' && nextPOI.nameEs ? nextPOI.nameEs : nextPOI.name}</strong>
             <em>{language === 'es' ? 'Toca para ir allí y abrir su historia' : 'Tap to fly there and open its story'}</em>
           </div>
-          <b>→</b>
+          <TravelIcon name="right"/>
         </button>
       )}
 
       <div className="poi-meta">
-        {position && <span>📍 {language === 'es' ? 'Radio de aviso' : 'Trigger radius'}: {poi.triggerRadius} m</span>}
-        <span>🗺️ {destinationName}</span>
+        {position && <span><TravelIcon name="pin"/> {language === 'es' ? 'Radio de aviso' : 'Trigger radius'}: {poi.triggerRadius} m</span>}
+        <span><TravelIcon name="all"/> {destinationName}</span>
       </div>
     </motion.section>
   );

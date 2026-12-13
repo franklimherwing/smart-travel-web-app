@@ -1,152 +1,186 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { TravelIcon } from './TravelIcon';
 import { readLocal, restoreValue, saveValue } from '../utils/tripStorage';
 import { OfflineStatus } from './OfflineStatus';
 import { Itinerary as GuideItinerary } from './Itinerary';
-import { defaultDay, distanceMeters, icsForStop, localDay, maps, nextStop, parseTrip, type Stop } from '../utils/privateTrip';
+import { defaultDay, distanceMeters, icsForStop, localDay, parseTrip } from '../utils/privateTrip';
+import { displayPrice, makeCards, priceTotals, walkMetrics, type DayCard, type Lang } from '../utils/dayCards';
+import { primeWalkAudio } from './walk/useWalkAudio';
+import { fetchWalk } from '../utils/walkingRoute';
 import type { UserPosition } from '../hooks/useGeolocation';
-const STORAGE='smarttravel-private-trip-v1';
-const DONE='smarttravel-private-arrivals-v1';
-const ACTIVE='smarttravel-private-active-arrival-v1';
-const put=(key:string,value:string|null)=>{ void saveValue(key,value); };
-type Check={at:number;mode:'gps'|'manual'};
-function readDone(raw=readLocal(DONE)):Record<string,Check>{try{const v=JSON.parse(raw||'{}');return v&&typeof v==='object'&&!Array.isArray(v)?v:{}}catch{return {}}}
-const readTrip=()=>{try{const val=readLocal(STORAGE);return val?parseTrip(val):null}catch{return null}};
-export function PrivateItinerary({onClose,position,language}:{onClose:()=>void;position:UserPosition|null;language:string}){
-  const [trip,setTrip]=useState(readTrip);
-  const [done,setDone]=useState(()=>readDone());
-  const [loading,setLoading]=useState(true);
-  const [saving,setSaving]=useState(false);
-  const [chosen,setChosen]=useState<string|null>(null);
-  const [now,setNow]=useState(Date.now);
-  const [notice,setNotice]=useState('');
-  const [legacy,setLegacy]=useState(false);
-  const [armed,setArmed]=useState<string|null>(()=>readLocal(ACTIVE)||null);
-  const [lead,setLead]=useState(40);
-  const [visible,setVisible]=useState(()=>!document.hidden);
-  const nearby=useRef<{since:number;latest:number;key:string}|null>(null);
-  const day=trip?(trip.days.find(d=>d.date===chosen)??defaultDay(trip.days,now)):null;
-  const id=(s:Stop)=>`${trip?.tripId??''}|${s.id}`;
-  const dayDone=Object.fromEntries((day?.schedule??[]).filter(s=>done[id(s)]||(s.statusLabel==='Arrival target'&&day?.schedule.some(p=>p.place.name===s.place.name&&p.place.address===s.place.address&&done[id(p)]))).map(s=>[s.id,true]));
-  const today=!!day&&day.date===localDay(now,day.timeZone);
-  const next=day?(today?nextStop(day,now,dayDone):day.schedule.find(s=>!dayDone[s.id])??null):null;
-  const bookedCounterpart=(s:Stop)=>{
-    if(!/arrival target/i.test(s.statusLabel)||!s.time.localDateTime)return null;
-    const from=Date.parse(s.time.localDateTime);
-    return day?.schedule.find(p=>{
-      if(!/ticket/i.test(p.statusLabel)||p.suggestedCheckInMode!=='proximity-or-manual'||p.place.address!==s.place.address||p.place.name!==s.place.name)return false;
-      const gap=Date.parse(p.time.localDateTime??'')-from;
-      return gap>=0&&gap<=45*60_000;
-    })??null;
-  };
-  const ticket=next?bookedCounterpart(next):null;
-  const checkStop=ticket??next;
-  const target=trip?.days.flatMap(d=>d.schedule).find(s=>id(s)===armed&&!done[id(s)])??null;
-  const targetId=target?id(target):null;
-  useEffect(()=>{
-    let active=true;
-    void Promise.all([restoreValue(STORAGE,parseTrip),restoreValue(DONE,JSON.parse),restoreValue(ACTIVE)]).then(([raw,checks,checkTarget])=>{
-      if(!active)return;
-      setTrip(raw?parseTrip(raw):null);setDone(readDone(checks));setArmed(checkTarget);setLoading(false);
-    });
-    return()=>{active=false};
-  },[]);
-  useEffect(()=>{
-    const refresh=()=>{setNow(Date.now());setVisible(!document.hidden);if(document.hidden)nearby.current=null};
-    const t=window.setInterval(refresh,10_000);
-    document.addEventListener('visibilitychange',refresh);
-    return()=>{clearInterval(t);document.removeEventListener('visibilitychange',refresh)};
-  },[]);
-  useEffect(()=>{
-    if(!target||!targetId||!position||!visible||target.suggestedCheckInMode!=='proximity-or-manual'||!target.place.coordinates){nearby.current=null;return}
-    const stamp=position.timestamp;
-    const distance=distanceMeters(position,target.place.coordinates);
-    if(Math.abs(Date.now()-stamp)>15_000||position.accuracy>45||distance+position.accuracy>100){nearby.current=null;return}
-    const last=nearby.current;
-    if(last?.key===targetId&&stamp<=last.latest)return;
-    const sample=last?.key===targetId&&stamp-last.latest<=25_000?{...last,latest:stamp}:{key:targetId,since:stamp,latest:stamp};
-    nearby.current=sample;
-    if(sample.latest-sample.since>=30_000){
-      setDone(previous=>{if(previous[targetId])return previous;const updated={...previous,[targetId]:{at:stamp,mode:'gps' as const}};put(DONE,JSON.stringify(updated));return updated});
-      setArmed(null);put(ACTIVE,null);nearby.current=null;setNotice(`➜ Arrived near ${target.place.name}.`);
-    }
-  },[position,visible,targetId]);
-  async function importFile(file?:File){
-    if(!file||saving)return;
-    setSaving(true);
-    try{
-      if(file.size>1_000_000)throw Error('Choose a Smart Travel JSON file smaller than 1 MB.');
-      void navigator.storage?.persist?.().catch(()=>false);
-      const raw=await file.text();const result=parseTrip(raw);
-      const saved=await saveValue(STORAGE,raw);setTrip(result);setChosen(null);setArmed(null);put(ACTIVE,null);
-      setNotice(saved?`Saved ${result.days.length} days on this app. No need to import again here.`:'Imported for this session. This browser blocked device storage.');
-    }catch(error){setNotice(error instanceof Error&&!(error instanceof SyntaxError)?error.message:'Could not read the file. Choose the Smart Travel itinerary JSON.')}
-    finally{setSaving(false)}
-  }
-  async function removeTrip(){
-    if(saving)return;
-    setSaving(true);
-    const results=await Promise.all([saveValue(STORAGE,null),saveValue(DONE,null),saveValue(ACTIVE,null)]);
-    setTrip(null);setDone({});setArmed(null);setSaving(false);
-    setNotice(results.every(Boolean)?'Removed the private itinerary and checkmarks from this app.':'Removed from this view, but some browser storage could not be cleared.');
-  }
-  function arm(s:Stop){
-    if(!done[id(s)]&&s.suggestedCheckInMode==='proximity-or-manual'&&s.place.coordinates){setArmed(id(s));put(ACTIVE,id(s));nearby.current=null}
-  }
-  function toggle(s:Stop){
-    const key=id(s),updated={...done};
-    if(updated[key])delete updated[key];else updated[key]={at:Date.now(),mode:'manual'};
-    setDone(updated);put(DONE,JSON.stringify(updated));
-    if(armed===key){setArmed(null);put(ACTIVE,null);nearby.current=null}
-  }
-  function calendar(s:Stop){
-    if(!trip)return;
-    const blob=new Blob([icsForStop(trip.tripId,s,lead)],{type:'text/calendar;charset=utf-8'});
-    const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='SmartTravel-reminder.ics';a.click();window.setTimeout(()=>URL.revokeObjectURL(url),30_000);
-    setNotice('Open the .ics file in Calendar and save it to activate the alert.');
-  }
-  if(legacy)return <GuideItinerary onClose={()=>setLegacy(false)}/>;
-  return <section className="practical-panel itinerary-panel private-trip" role="dialog" aria-modal="true" aria-labelledby="private-trip-title">
-    <header><div><small>{trip?.title??'Smart AI Travel'}</small><h2 id="private-trip-title">{language==='es'?'Mi itinerario':'My Itinerary'}</h2></div><button onClick={onClose} aria-label="Close itinerary">×</button></header>
-    <div className="practical-body">
-      {loading&&<p role="status">Loading your saved itinerary…</p>}
-      {!loading&&!trip&&<p>No itinerary is saved in this copy of the app. Add it once from Files. It stays private on this device.</p>}
-      {!loading&&!trip&&<label className="trip-import">Import itinerary (.json)<input type="file" disabled={saving} accept=".json,application/json" onChange={e=>{void importFile(e.currentTarget.files?.[0]);e.currentTarget.value=''}}/></label>}
-      {notice&&<p role="status" className={notice.startsWith("➜")?"trip-arrived":undefined}>{notice}</p>}
-      {!loading&&!trip&&<><button className="trip-secondary" onClick={()=>setLegacy(true)}>Open the original Europe guide</button><OfflineStatus/></>}
-      {!loading&&trip&&day&&<>
-      <div className="trip-today-heading"><strong>{new Intl.DateTimeFormat('en',{weekday:'long',month:'short',day:'numeric',timeZone:'UTC'}).format(new Date(day.date+'T12:00Z'))} · {day.title}</strong></div>
-      {next&&checkStop&&<aside className="trip-next trip-next-simple">
-        <div><small>{today?'CURRENT OR NEXT STOP':'FIRST UNFINISHED STOP'}</small><strong>{next.place.name}</strong>
-        <span>{ticket?`Arrive by ${next.time.display} · Booked ticket ${ticket.time.display}` : next.time.display}</span></div>
-        <a className="trip-go" href={maps(next.place,true)} target="_blank" rel="noopener noreferrer" onClick={()=>arm(checkStop)}>GO NOW</a>
-        <div className="trip-top-controls">
-          {checkStop.suggestedCheckInMode==='proximity-or-manual'&&checkStop.place.coordinates&&!done[id(checkStop)]&&armed!==id(checkStop)&&<button className="trip-secondary" onClick={()=>arm(checkStop)}>Check GPS</button>}
-          <button className="trip-secondary" onClick={()=>toggle(checkStop)}>{done[id(checkStop)]?'Undo':'Mark arrived'}</button>
-          {checkStop.time.localDateTime&&Date.parse(checkStop.time.localDateTime)>now&&<button className="trip-secondary" onClick={()=>calendar(checkStop)}>Calendar reminder</button>}
-        </div>
-      </aside>}
-      {target&&<p className="trip-gps" role="status">Arrival check on for {target.place.name}. Return here after walking. <button className="trip-secondary" onClick={()=>{setArmed(null);put(ACTIVE,null);nearby.current=null}}>Stop</button></p>}
-      <details className="trip-tools"><summary>Change day or reminder time</summary>
-        <div className="trip-date-row"><label>Travel day<select value={day.date} onChange={e=>setChosen(e.target.value)}>{trip.days.map(d=><option key={d.date} value={d.date}>{d.date} · {d.title}</option>)}</select></label><button className="trip-secondary" onClick={()=>{setChosen(null);setNow(Date.now())}}>Today</button></div>
-        <label className="trip-lead">Calendar alert before a timed stop <select value={lead} onChange={e=>setLead(Number(e.target.value))}>{[15,30,40,60,90,120,180].map(n=><option value={n} key={n}>{n} minutes</option>)}</select></label>
-      </details>
-      <details className="trip-tools"><summary>Day notes</summary><p>{day.note}</p></details>
-      <h3 className="trip-day-heading">Full day schedule</h3>
-      <div className="trip-timeline">{day.schedule.map(s=>{
-        const complete=done[id(s)];
-        const canWatch=s.suggestedCheckInMode==='proximity-or-manual'&&s.place.coordinates;
-        return <article className={'trip-stop'+(s.id===next?.id?' trip-highlight':'')} key={s.id}>
-          <div className="trip-stop-meta"><b>{s.time.display}</b><small>{s.statusLabel}</small>{complete&&<strong className="trip-arrived">➜ Arrived</strong>}</div>
-          <h3>{s.place.name}</h3><span>{s.place.address}</span><p>{s.details}</p>
-          <div className="trip-actions"><a className="trip-go" href={maps(s.place,true)} target="_blank" rel="noopener noreferrer" onClick={()=>arm(bookedCounterpart(s)??s)}>GO NOW ↗</a><a href={maps(s.place)} target="_blank" rel="noopener noreferrer">Map pin ↗</a>
-          <button className="trip-secondary" onClick={()=>toggle(s)}>{complete?'Undo':'Mark arrived'}</button>
-          {canWatch&&!complete&&armed!==id(s)&&<button className="trip-secondary" onClick={()=>arm(s)}>Check GPS</button>}
-          {s.time.localDateTime&&Date.parse(s.time.localDateTime)>now&&<button className="trip-secondary" onClick={()=>calendar(s)}>Calendar reminder</button>}</div>
-        </article>;
-      })}</div>
-      {day.food.length>0&&<div className="trip-timeline"><h3>Food &amp; what to order</h3>{day.food.map(f=><article className="trip-stop" key={f.id}><small>{f.mealLabel}</small><h3>{f.place.name}</h3><span>{f.place.address}</span><p>{f.orderSuggestion}</p><div className="trip-actions"><a className="trip-go" href={maps(f.place,true)} target="_blank" rel="noopener noreferrer">GO NOW ↗</a><a href={f.menuUrl} target="_blank" rel="noopener noreferrer">Menu ↗</a></div></article>)}</div>}
-      <details className="trip-tools"><summary>Trip file, privacy and offline use</summary><label className="trip-import">Import an updated itinerary<input type="file" disabled={saving} accept=".json,application/json" onChange={e=>{void importFile(e.currentTarget.files?.[0]);e.currentTarget.value=''}}/></label><p>GPS arrival checks run only while this panel is open and visible. Apple Maps receives your destination when you open directions. Calendar reminders require importing the file. The app does not send this itinerary or arrival history to its server.</p><OfflineStatus/><button className="trip-secondary" disabled={saving} onClick={()=>{void removeTrip()}}>Remove local trip and checkmarks</button></details>
-      </>}
-    </div>
-  </section>;
+const GuidedWalk=lazy(()=>import('./walk/GuidedWalk').then(m=>({default:m.GuidedWalk})));
+const STORAGE='smarttravel-private-trip-v1', OLD='smarttravel-private-arrivals-v1';
+type Checks=Record<string,boolean>;
+const json=(raw:string|null)=>{try{return JSON.parse(raw||'{}')}catch{return {}}};
+const checkKey=(id:string)=>'visited:'+id;
+function checksFrom(raw:string|null):Checks{
+  const x=json(raw);if(!x||typeof x!=='object'||Array.isArray(x))return {};
+  return Object.fromEntries(Object.entries(x).filter((entry):entry is [string,boolean]=>typeof entry[1]==='boolean'));
+}
+const words={
+ en:{title:'My Itinerary',close:'Close itinerary',loading:'Loading your saved itinerary…',empty:'No itinerary is saved in this copy of the app. Add it once from Files.',file:'Import itinerary (.json)',guide:'Open the original Europe guide',today:'Today',day:'Travel day',lang:'Itinerary language',see:'YOU WILL SEE',eat:'YOU WILL EAT',drink:'YOU WILL DRINK',free:'FREE',missing:'Price not set',total:'Day total',estimate:'Known costs only',stops:'stops',of:'of',story:'Story',facts:'Quick facts',tip:'Don’t miss',go:'GO',visited:'Uncheck',unvisited:'Check in',arrival:'Checked in',manual:'Location unavailable. Check in by hand or allow location in your browser settings.',ticket:'Ticket booked',options:'Day and file options',remind:'Calendar reminder',save:'Save known routes for offline use',saving:'Saving route…',saved:'Saved walking routes',cant:'No additional walking routes were saved.',notice:'GO calculates a pedestrian route inside Smart Travel. The routing service receives your start and destination.',imported:'Itinerary loaded.',error:'Could not read the itinerary. Choose a valid Smart Travel JSON under 1 MB.',remove:'Remove local itinerary',removed:'The itinerary was removed from this app.',notes:'Day notes',cal:'Save the downloaded file in Calendar.',unavailable:'Exact coordinates missing',goTo:'Guide me to',meals:{breakfast:'BREAKFAST',lunch:'LUNCH',dinner:'DINNER',snack:'SNACK'}},
+ es:{title:'Mi itinerario',close:'Cerrar itinerario',loading:'Cargando tu itinerario…',empty:'No hay un itinerario guardado en esta copia. Agrégalo una vez desde Archivos.',file:'Importar itinerario (.json)',guide:'Abrir la guía original de Europa',today:'Hoy',day:'Día de viaje',lang:'Idioma del itinerario',see:'VERÁS',eat:'COMERÁS',drink:'BEBERÁS',free:'GRATIS',missing:'Sin precio',total:'Total del día',estimate:'Solo costos conocidos',stops:'paradas',of:'de',story:'Historia',facts:'Datos rápidos',tip:'No te pierdas',go:'IR',visited:'Desmarcar',unvisited:'Marcar llegada',arrival:'Llegaste a',manual:'Ubicación no disponible. Marca la llegada a mano o permite la ubicación en tu navegador.',ticket:'Entrada reservada',options:'Opciones del día y archivo',remind:'Recordatorio de calendario',save:'Guardar rutas conocidas sin conexión',saving:'Guardando ruta…',saved:'Rutas a pie guardadas',cant:'No se guardaron más rutas a pie.',notice:'IR calcula la ruta a pie dentro de Smart Travel. El servicio recibe el origen y el destino.',imported:'Itinerario cargado.',error:'No se pudo leer el itinerario. Elige un JSON válido de Smart Travel de menos de 1 MB.',remove:'Quitar itinerario local',removed:'Se quitó el itinerario de esta copia.',notes:'Notas del día',cal:'Guarda el archivo descargado en el calendario.',unavailable:'Faltan coordenadas exactas',goTo:'Guiarme a',meals:{breakfast:'DESAYUNO',lunch:'ALMUERZO',dinner:'CENA',snack:'MERIENDA'}},
+ pt:{title:'Meu itinerário',close:'Fechar itinerário',loading:'Carregando o itinerário…',empty:'Nenhum itinerário está salvo nesta cópia. Adicione uma vez pelo aplicativo Arquivos.',file:'Importar itinerário (.json)',guide:'Abrir o guia original da Europa',today:'Hoje',day:'Dia de viagem',lang:'Idioma do itinerário',see:'VOCÊ VAI VER',eat:'VOCÊ VAI COMER',drink:'VOCÊ VAI BEBER',free:'GRÁTIS',missing:'Sem preço',total:'Total do dia',estimate:'Somente custos conhecidos',stops:'paradas',of:'de',story:'História',facts:'Curiosidades',tip:'Não perca',go:'IR',visited:'Desmarcar',unvisited:'Marcar chegada',arrival:'Você chegou a',manual:'Localização indisponível. Marque a chegada manualmente ou permita a localização no navegador.',ticket:'Ingresso reservado',options:'Opções do dia e arquivo',remind:'Lembrete no calendário',save:'Salvar rotas conhecidas para uso offline',saving:'Salvando rota…',saved:'Rotas a pé salvas',cant:'Nenhuma rota adicional foi salva.',notice:'IR calcula uma rota a pé no Smart Travel. O serviço recebe a origem e o destino.',imported:'Itinerário carregado.',error:'Não foi possível ler o itinerário. Selecione um JSON válido do Smart Travel com menos de 1 MB.',remove:'Remover itinerário local',removed:'O itinerário foi removido deste aplicativo.',notes:'Notas do dia',cal:'Salve o arquivo baixado no calendário.',unavailable:'Sem coordenadas exatas',goTo:'Leve-me a',meals:{breakfast:'CAFÉ DA MANHÃ',lunch:'ALMOÇO',dinner:'JANTAR',snack:'LANCHE'}},
+} as const;
+
+export function PrivateItinerary({onClose,position,locationError,language}:{onClose:()=>void;position:UserPosition|null;locationError:string|null;language:string}){
+ const initial=language==='es'?'es':'en';
+ const [lang,setLang]=useState<Lang>(()=>{const v=readLocal('smarttravel-day-lang');return v==='es'||v==='pt'||v==='en'?v:initial});
+ const l=words[lang];
+ const [trip,setTrip]=useState<ReturnType<typeof parseTrip>|null>(null),[old,setOld]=useState<Record<string,unknown>>({});
+ const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[savingRoutes,setSavingRoutes]=useState(false);
+ const [chosen,setChosen]=useState<string|null>(null),[now,setNow]=useState(Date.now),[notice,setNotice]=useState(''),[legacy,setLegacy]=useState(false);
+ const [open,setOpen]=useState<string|null>(null),[guided,setGuided]=useState<string|null>(null),[launch,setLaunch]=useState(0);
+ const [visited,setVisited]=useState<Checks>({}),[visitTrip,setVisitTrip]=useState('');
+ const visits=useRef<Checks>({}),routeAbort=useRef<AbortController|null>(null);
+ const day=trip?(trip.days.find(d=>d.date===chosen)??defaultDay(trip.days,now)):null;
+ const cards=useMemo(()=>day?makeCards(day,lang):[],[day,lang]);
+ const selected=cards.find(c=>c.id===guided);
+ const next=selected?cards.slice(cards.indexOf(selected)+1).find(c=>c.place.coordinates)??null:null;
+ const present=position&&!locationError&&position.accuracy<=120?position:null;
+ useEffect(()=>{
+   // Load code, not routes or public map tiles, before GO.
+   void Promise.allSettled([import('./walk/GuidedWalk'),import('./walk/WalkMap')]);
+ },[]);
+ const checksReady=!!trip&&visitTrip===trip.tripId&&!loading;
+ const completed=cards.filter(c=>visited[c.id]).length,totals=priceTotals(cards,lang);
+
+ useEffect(()=>{
+   let active=true;
+   void Promise.all([restoreValue(STORAGE,parseTrip),restoreValue(OLD,JSON.parse)]).then(([raw,checks])=>{
+     if(!active)return;
+     setTrip(raw?parseTrip(raw):null);setOld(json(checks)??{});setLoading(false);
+   });return()=>{active=false;routeAbort.current?.abort()};
+ },[]);
+ useEffect(()=>{
+   if(!trip)return;let active=true;
+   void restoreValue(checkKey(trip.tripId),JSON.parse).then(raw=>{
+     if(!active)return;const migrated:Checks={};
+     for(const d of trip.days)for(const card of makeCards(d,'en')){
+       if([card.id,...card.oldIds].some(id=>old[`${trip.tripId}|${id}`]))migrated[card.id]=true;
+     }
+     visits.current={...migrated,...checksFrom(raw)};
+     setVisited(visits.current);setVisitTrip(trip.tripId);
+     if(raw===null&&Object.keys(migrated).length)void saveValue(checkKey(trip.tripId),JSON.stringify(migrated));
+   });return()=>{active=false};
+ },[trip,old]);
+ useEffect(()=>{
+   const timer=setInterval(()=>setNow(Date.now()),10_000);
+   return()=>clearInterval(timer);
+ },[]);
+ function update(entries:Checks){
+   if(!trip)return;
+   visits.current={...visits.current,...entries};setVisited(visits.current);
+   void saveValue(checkKey(trip.tripId),JSON.stringify(visits.current));
+ }
+ function arrived(id:string){
+   if(visits.current[id]===true)return;
+   update({[id]:true});navigator.vibrate?.(200);
+   const name=cards.find(c=>c.id===id)?.place.name;
+   if(name)setNotice(`${l.arrival}: ${name}`);
+ }
+ useEffect(()=>{
+   if(!checksReady||!day||!present||selected||document.hidden||present.accuracy>35||Math.abs(Date.now()-present.timestamp)>30_000||day.date!==localDay(Date.now(),day.timeZone))return;
+   const near=cards.filter(c=>visits.current[c.id]===undefined&&c.place.coordinates&&distanceMeters(present,c.place.coordinates)<=60);
+   if(near.length){update(Object.fromEntries(near.map(c=>[c.id,true])));setNotice(`${l.arrival}: ${near.map(c=>c.place.name).join(', ')}`);navigator.vibrate?.(200)}
+ },[checksReady,day,present,selected,cards,lang]);
+ async function importFile(file?:File){
+   if(!file||saving)return;setSaving(true);
+   try{
+     if(file.size>1_000_000)throw Error();
+     void navigator.storage?.persist?.().catch(()=>false);
+     const raw=await file.text(),data=parseTrip(raw);
+     setVisitTrip('');await saveValue(STORAGE,raw);setTrip(data);setChosen(null);setOpen(null);setGuided(null);setNotice(l.imported);
+   }catch{setNotice(l.error)}finally{setSaving(false)}
+ }
+ async function removeTrip(){
+   if(!trip||saving)return;setSaving(true);
+   await Promise.all([saveValue(STORAGE,null),saveValue(checkKey(trip.tripId),null),saveValue(OLD,null)]);
+   setTrip(null);setOld({});setVisited({});setVisitTrip('');setGuided(null);setSaving(false);setNotice(l.removed);
+ }
+ function showWalk(c:DayCard){primeWalkAudio();setLaunch(v=>v+1);setGuided(c.id)}
+ function reminder(c:DayCard){
+   if(!trip||!c.scheduled?.time.localDateTime)return;
+   const blob=new Blob([icsForStop(trip.tripId,c.scheduled,40)],{type:'text/calendar;charset=utf-8'});
+   const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='SmartTravel-reminder.ics';a.click();
+   setTimeout(()=>URL.revokeObjectURL(u),30_000);setNotice(l.cal);
+ }
+ async function saveRoutes(){
+   if(savingRoutes||!trip)return;
+   const stops=cards.filter(c=>c.place.coordinates).slice(0,20);
+   let count=0,start=present?{latitude:present.lat,longitude:present.lng}:null;
+   const ctrl=new AbortController();routeAbort.current=ctrl;setSavingRoutes(true);setNotice(l.saving);
+   try{
+     await Promise.all([import('./walk/GuidedWalk'),import('./walk/WalkMap')]);
+     const audioPaths=[...new Set((['en','es','pt'] as const).flatMap(locale=>day?makeCards(day,locale).flatMap(c=>[c.text.audio?.arrival,...(c.text.audio?.journey??[])]):[]).filter((path):path is string=>!!path))];
+     if(audioPaths.length&&'caches' in window){
+       const cache=await caches.open('smartwalk-citypack-v1');
+       await Promise.allSettled(['/city-packs/prime.mp3',...audioPaths].map(path=>cache.add(path)));
+     }
+     for(const stop of stops){
+       const end=stop.place.coordinates!;
+       if(ctrl.signal.aborted)break;
+       if(start&&distanceMeters({lat:start.latitude,lng:start.longitude},end)<15_000){
+         const timeout=setTimeout(()=>ctrl.abort(),12_000);
+         try{await fetchWalk(`${trip.tripId}:${stop.id}`,start,end,ctrl.signal);count++}catch{/* Unavailable leg; continue without inventing directions. */}finally{clearTimeout(timeout)}
+       }
+       start=end;
+     }
+   }catch{/* Offline route support could not load. */}finally{setSavingRoutes(false);setNotice(count?`${l.saved}: ${count}`:l.cant);routeAbort.current=null}
+ }
+ if(legacy)return <GuideItinerary onClose={()=>setLegacy(false)}/>;
+ return <section className="practical-panel itinerary-panel private-trip card-itinerary" role="dialog" aria-modal="true" aria-labelledby="private-trip-title" lang={lang}>
+   <header><div><small>{trip?.title??'Smart Travel AI'}</small><h2 id="private-trip-title">{l.title}</h2></div><button onClick={onClose} aria-label={l.close}><TravelIcon name="close"/></button></header>
+   <div className="practical-body">
+     {(loading||trip&&!checksReady)&&<p role="status">{l.loading}</p>}
+     {!loading&&!trip&&<><p>{l.empty}</p><label className="trip-import">{l.file}<input type="file" disabled={saving} accept=".json,application/json" onChange={e=>{void importFile(e.currentTarget.files?.[0]);e.currentTarget.value=''}}/></label><button className="trip-secondary" onClick={()=>setLegacy(true)}>{l.guide}</button><OfflineStatus/></>}
+     {notice&&<p role="status" className={notice.startsWith(l.arrival)?'trip-arrived':undefined}>{notice}</p>}
+     {checksReady&&trip&&day&&<>
+       <div className="day-progress">
+         <strong>{new Intl.DateTimeFormat(lang,{weekday:'long',month:'short',day:'numeric',timeZone:'UTC'}).format(new Date(day.date+'T12:00Z'))} · {day.title}</strong>
+         <div><span>{completed} {l.of} {cards.length} {l.stops}</span><b>{l.total} {totals.value?'≈ '+totals.value:'—'}</b></div>
+         <progress aria-label={`${completed} ${l.of} ${cards.length} ${l.stops}`} value={completed} max={Math.max(1,cards.length)}/>
+         {totals.missing>0&&<p className="day-cost-note">{l.estimate}</p>}
+         <p className="day-cost-note">{l.notice} <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noreferrer">FOSSGIS · OSRM</a></p>
+       </div>
+       {locationError&&<p>{l.manual}</p>}
+       <details className="trip-tools"><summary>{l.options}</summary>
+         <div className="trip-date-row"><label>{l.day}<select value={day.date} onChange={e=>{setChosen(e.target.value);setOpen(null);setGuided(null)}}>{trip.days.map(d=><option key={d.date} value={d.date}>{d.date} · {d.title}</option>)}</select></label><button className="trip-secondary" onClick={()=>{setChosen(null);setNow(Date.now());setOpen(null);setGuided(null)}}>{l.today}</button></div>
+         <label>{l.lang}<select value={lang} onChange={e=>{const v=e.target.value as Lang;setLang(v);void saveValue('smarttravel-day-lang',v)}}><option value="en">English</option><option value="es">Español</option><option value="pt">Português</option></select></label>
+         <label className="trip-import">{l.file}<input type="file" disabled={saving} accept=".json,application/json" onChange={e=>{void importFile(e.currentTarget.files?.[0]);e.currentTarget.value=''}}/></label>
+         <p>{l.notice}</p><button className="trip-secondary" disabled={savingRoutes||!navigator.onLine} onClick={()=>{void saveRoutes()}}>{savingRoutes?l.saving:l.save}</button>
+         <OfflineStatus/><button className="trip-secondary" disabled={saving} onClick={()=>{void removeTrip()}}>{l.remove}</button>
+       </details>
+       {day.note&&<details className="trip-tools"><summary>{l.notes}</summary><p>{day.note}</p></details>}
+       <div className="day-card-list">{cards.map((c,index)=>{
+         const isOpen=open===c.id,previous=cards[index-1]?.place.coordinates;
+         const start=present??(previous?{lat:previous.latitude,lng:previous.longitude}:null);
+         const metric=walkMetrics(start,c.place,lang),checked=visited[c.id]===true,meal=l.meals[c.meal as keyof typeof l.meals];
+         return <article className="day-card" key={c.id}>
+           <div className="day-card-top"><button className="day-card-check" aria-pressed={checked} aria-label={`${checked?l.visited:l.unvisited}: ${c.place.name}`} onClick={()=>update({[c.id]:!checked})}><span aria-hidden="true">{checked?'✓':''}</span></button>
+             <span className="day-card-time">{[c.time,meal].filter(Boolean).join(' · ')} {c.booked&&<span role="img" aria-label={l.ticket}>🎟</span>}</span>
+             <span className={'day-card-price'+(c.price?.isFree?' free':'')} aria-label={!c.price?l.missing:undefined}>{c.price?(c.price.isFree?l.free:displayPrice(c.price,lang)):'—'}</span>
+           </div>
+           <div className="day-card-content">
+             <button className="day-card-toggle" aria-expanded={isOpen} onClick={()=>setOpen(isOpen?null:c.id)}>
+               <strong>{c.place.name}</strong>
+               <span className="day-card-rule"><b>{c.kind==='coffee'?l.drink:c.kind==='sight'?l.see:l.eat}</b>{c.text.seeItems?.map((t,i)=><span className="day-card-bullet" key={i}>• {t}</span>)}</span>
+               <span className="day-card-rule day-card-address">📍 {c.place.address}{metric?' · '+metric:''}</span>
+             </button>
+             <button className="day-card-go" disabled={!c.place.coordinates} title={!c.place.coordinates?l.unavailable:undefined} aria-label={`${l.goTo} ${c.place.name}`} onClick={()=>showWalk(c)}>{l.go} →</button>
+           </div>
+           {isOpen&&<div className="day-card-expanded">
+             {c.photo&&<img src={c.photo} alt={c.place.name} loading="lazy" referrerPolicy="no-referrer"/>}
+             {(c.text.arrivalStory||c.note)&&<><h4>{l.story}</h4><p>{c.text.arrivalStory||c.note}</p></>}
+             {c.text.arrivalStory&&c.note&&<><h4>{l.notes}</h4><p>{c.note}</p></>}
+             {!!c.text.facts?.length&&<><h4>{l.facts}</h4><ul>{c.text.facts.map((t,i)=><li key={i}>{t}</li>)}</ul></>}
+             {c.text.dontMiss&&<><h4>{l.tip}</h4><p>{c.text.dontMiss}</p></>}
+             {c.scheduled?.time.localDateTime&&<button className="trip-secondary" onClick={()=>reminder(c)}>{l.remind}</button>}
+           </div>}
+         </article>
+       })}</div>
+       {selected&&<Suspense fallback={<div className="walk-loading" role="status">{l.loading}</div>}><GuidedWalk key={launch} card={selected} next={next} position={present} denied={!!locationError} lang={lang} tripId={trip.tripId} onEnd={()=>setGuided(null)} onNext={showWalk} onArrive={arrived}/></Suspense>}
+     </>}
+   </div>
+ </section>;
 }

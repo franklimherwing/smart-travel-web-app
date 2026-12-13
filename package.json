@@ -1,7 +1,7 @@
 {
   "name": "smart-travel-web-app",
   "private": true,
-  "version": "0.15.9",
+  "version": "0.16.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,20 +10,21 @@
   },
   "dependencies": {
     "@vitejs/plugin-react": "latest",
-    "vite": "latest",
-    "typescript": "latest",
+    "framer-motion": "latest",
+    "leaflet": "latest",
+    "maplibre-gl": "5.24.1",
     "react": "latest",
     "react-dom": "latest",
-    "leaflet": "latest",
     "react-leaflet": "latest",
-    "zustand": "latest",
-    "framer-motion": "latest"
+    "typescript": "latest",
+    "vite": "latest",
+    "zustand": "latest"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "latest",
+    "@types/leaflet": "latest",
     "@types/react": "latest",
     "@types/react-dom": "latest",
-    "@types/leaflet": "latest",
-    "tailwindcss": "latest",
-    "@tailwindcss/vite": "latest"
+    "tailwindcss": "latest"
   }
 }

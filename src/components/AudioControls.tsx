@@ -25,7 +25,7 @@ export function AudioControls({es,enabled,onEnabled,voice,onVoice}:{
   return <div className="audio-wrap" ref={root}>
     <button className="icon-button solid-tool" type="button" ref={trigger} aria-label={labels.main} aria-expanded={!!menu} aria-controls="audio-controls" onClick={()=>setMenu(menu?null:'main')}><TravelIcon name="speaker"/></button>
     {menu&&<section className="audio-popover" id="audio-controls" aria-labelledby="audio-controls-title">
-      <header>{menu!=='main'&&<button className="audio-back" aria-label={es?'Volver':'Back'} onClick={()=>setMenu('main')}>‹</button>}<strong id="audio-controls-title">{labels[menu]}</strong><button className="app-close" aria-label={es?'Cerrar audio':'Close audio'} onClick={()=>{setMenu(null);trigger.current?.focus()}}>×</button></header>
+      <header>{menu!=='main'&&<button className="audio-back" aria-label={es?'Volver':'Back'} onClick={()=>setMenu('main')}><TravelIcon name="left"/></button>}<strong id="audio-controls-title">{labels[menu]}</strong><button className="app-close" aria-label={es?'Cerrar audio':'Close audio'} onClick={()=>{setMenu(null);trigger.current?.focus()}}><TravelIcon name="close"/></button></header>
       {menu==='main'&&<>
         <button className="audio-choice" onClick={()=>setMenu('phone')}><TravelIcon name="speaker"/> {labels.phone}</button>
         <button className="audio-choice" onClick={()=>setMenu('headphones')}><TravelIcon name="headphones"/> {labels.headphones}</button>

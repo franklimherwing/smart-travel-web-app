@@ -57,6 +57,10 @@ export function searchPlaces(query:string, language:string, signal:AbortSignal) 
 export function placesAround(place:{lat:number;lng:number}, language:string, signal:AbortSignal) {
   return lookup({generator:'geosearch',ggscoord:`${place.lat.toFixed(5)}|${place.lng.toFixed(5)}`,ggsradius:'5000',ggsnamespace:'0',ggslimit:'32'},language,signal);
 }
+export function nearbyPublicLandmarks(area:{lat:number;lng:number}, language:string, signal:AbortSignal) {
+  return lookup({generator:'geosearch',ggscoord:`${area.lat.toFixed(2)}|${area.lng.toFixed(2)}`,ggsradius:'5000',ggsnamespace:'0',ggslimit:'100',colimit:'100'},language,signal);
+}
+
 export function highlightPlaces(places:SavedPlace[], center:{lat:number;lng:number}, es:boolean) {
   const signals=/museum|park|palace|historic|theat|galer|gallery|church|cath|cathedral|temple|monument|garden|fort|museo|parque|palacio|iglesia|catedral|teatro|monumento|jard[ií]n|plaza|square|market|mercado|library|biblioteca/i;
   const nearby=places.filter(p=>Math.abs(p.lat-center.lat)+Math.abs(p.lng-center.lng)>0.00006);

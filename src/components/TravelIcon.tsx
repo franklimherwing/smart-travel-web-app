@@ -1,4 +1,4 @@
-export type IconName = 'camera'|'speaker'|'headphones'|'voice'|'search'|'pin'|'calendar'|'clock'|'shuffle'|'history'|'food'|'book'|'chart'|'nature'|'all';
+export type IconName = 'camera'|'speaker'|'headphones'|'voice'|'search'|'pin'|'calendar'|'clock'|'shuffle'|'history'|'food'|'book'|'chart'|'nature'|'all'|'star'|'left'|'right'|'external'|'spark'|'close'|'more'|'pause'|'play'|'stop'|'loading'|'mic'|'info'|'like';
 const paths:Record<IconName,string> = {
   camera:'M3 7h4l2-3h6l2 3h4v13H3z M16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
   speaker:'M3 9h5l5-4v14l-5-4H3z M16 9a5 5 0 0 1 0 6 M19 6a9 9 0 0 1 0 12',
@@ -15,7 +15,24 @@ const paths:Record<IconName,string> = {
   chart:'M3 21h18 M5 19v-7h4v7 M10 19V8h4v11 M15 19V4h4v15',
   nature:'M5 19C1 13 8 3 20 4c1 12-9 19-15 15Z M3 21l10-10',
   all:'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z',
+  star:'m12 2.8 2.8 5.7 6.3.9-4.6 4.4 1.1 6.3-5.6-3-5.6 3 1.1-6.3-4.6-4.4 6.3-.9Z',
+  left:'M20 12H4 M10 6l-6 6 6 6',
+  right:'M4 12h16 M14 6l6 6-6 6',
+  external:'M4 20 20 4 M9 4h11v11',
+  spark:'M12 2c1.4 5.8 4.2 8.6 10 10-5.8 1.4-8.6 4.2-10 10-1.4-5.8-4.2-8.6-10-10 5.8-1.4 8.6-4.2 10-10Z',
+  close:'m6 6 12 12M18 6 6 18',
+  more:'M5 12h.01M12 12h.01M19 12h.01',
+  pause:'M8 5v14M16 5v14',
+  play:'m7 4 13 8-13 8Z',
+  stop:'M6 6h12v12H6z',
+  loading:'M12 3a9 9 0 1 1-9 9',
+  mic:'M9 10V6a3 3 0 0 1 6 0v4a3 3 0 0 1-6 0Z M5 10a7 7 0 0 0 14 0 M12 17v4 M9 21h6',
+  info:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z M12 11v6 M12 7h.01',
+  like:'M7 10v10H3V10z M7 11l4-8c3 0 3 2 2 6h6a2 2 0 0 1 2 2l-2 7a2 2 0 0 1-2 2H7',
 };
-export function TravelIcon({name}:{name:IconName}) {
-  return <svg className="travel-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]}/></svg>;
+export function TravelIcon({name,solid=false,reversed=false}:{name:IconName;solid?:boolean;reversed?:boolean}) {
+  return <svg className="travel-icon" width="22" height="22" viewBox="0 0 24 24" fill={solid?'currentColor':'none'} stroke="currentColor" strokeWidth={name==='more'?'3.5':'1.8'} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path transform={reversed?'rotate(180 12 12)':undefined} d={paths[name]}/></svg>;
 }
+
+export const categoryIcon = (category:string):IconName =>
+  ({history:'history',food:'food',stories:'book',facts:'chart',nature:'nature'} as Record<string,IconName>)[category] ?? 'pin';
