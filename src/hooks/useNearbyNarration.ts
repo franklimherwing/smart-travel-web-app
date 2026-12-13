@@ -1,3 +1,4 @@
+import { useLandmarkPhoto } from './useLandmarkPhoto';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { pauseNaturalNarration, resumeNaturalNarration, speakInstantNarration } from '../services/naturalTTS';
 import type { POI } from '../types/poi';
@@ -26,6 +27,19 @@ function closestUnheard(places: POI[], position: UserPosition, heard: Set<string
   return closest;
 }
 
+function prepare(story: NearbyStory) {
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 30_000);
+  const recording = fetch('/api/tts', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: story.text, language: story.language, voice: localStorage.getItem('smarttravel-voice') || 'natural' }),
+    signal: controller.signal,
+  }).then(response => response.ok && response.headers.get('Content-Type')?.startsWith('audio/')
+    ? response.blob() : null).catch(() => null).finally(() => window.clearTimeout(timeout));
+  return { story, controller, recording };
+}
+
 export function useNearbyNarration(
   places: POI[], position: UserPosition | null, language: string, blocked: boolean,
 ) {
@@ -34,6 +48,13 @@ export function useNearbyNarration(
   const cancel = useRef<(() => void) | undefined>(undefined);
   const heard = useRef(new Set<string>());
   const [current, setCurrent] = useState<POI | null>(null);
+  const photo = useLandmarkPhoto(current);
+  const queued = useRef<ReturnType<typeof prepare> | null>(null);
+  const latest = useRef({ places, position, language, blocked });
+  const continueTour = useRef<() => void>(() => {});
+  useEffect(() => {
+    latest.current = { places, position: position ?? latest.current.position, language, blocked };
+  }, [places, position, language, blocked]);
   const [failed, setFailed] = useState(false);
   const [rate, setRate] = useState(() => {
     const saved = Number(localStorage.getItem(speedKey));
@@ -63,6 +84,8 @@ export function useNearbyNarration(
 
   const stop = useCallback(() => {
     started.current = false;
+    queued.current?.controller.abort();
+    queued.current = null;
     clearMedia();
     setMediaState('idle');
     cancel.current?.();
@@ -73,21 +96,41 @@ export function useNearbyNarration(
     setFailed(false);
   }, [clearMedia]);
 
+  const queueNext = useCallback(() => {
+    const { places, position, language, blocked } = latest.current;
+    const active = playback.current;
+    if (!active || !position || blocked || !started.current) return;
+    const skip = new Set(heard.current);
+    skip.add(active.place.id);
+    const next = closestUnheard(places, position, skip, language);
+    if (queued.current?.story.place.id === next?.place.id && queued.current?.story.language === language) return;
+    queued.current?.controller.abort();
+    queued.current = next ? prepare(next) : null;
+  }, []);
+
   const speak = useCallback(async (next: NearbyStory) => {
     playback.current = next;
     setCurrent(next.place);
     setMediaState('loading');
     const audio = player.current!;
-    const controller = new AbortController();
-    request.current = controller;
+    const pending = queued.current;
+    queued.current = null;
+    const match = pending?.story.place.id === next.place.id && pending.story.text === next.text;
+    if (!match) pending?.controller.abort();
+    const track = match ? pending : prepare(next);
+    request.current = track.controller;
     const isCurrent = () => started.current && playback.current === next;
     const complete = () => {
       if (!isCurrent()) return;
-      clearMedia();
-      setMediaState('idle');
+      audio.onended = audio.onerror = audio.onplay = audio.onpause = null;
       heard.current.add(next.place.id);
       playback.current = null;
       setCurrent(null);
+      continueTour.current();
+      if (!playback.current) {
+        clearMedia();
+        setMediaState('idle');
+      }
     };
     const fallback = () => {
       if (!isCurrent()) return;
@@ -104,45 +147,53 @@ export function useNearbyNarration(
       }
       playChunk(0);
     };
-    const timeout = window.setTimeout(() => controller.abort(), 20_000);
     try {
-      const response = await fetch('/api/tts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: next.text, language: next.language, voice: localStorage.getItem('smarttravel-voice') || 'natural' }),
-        signal: controller.signal,
-      });
-      if (!response.ok || !response.headers.get('Content-Type')?.startsWith('audio/')) throw new Error('Tour audio unavailable');
-      const recording = await response.blob();
+      const recording = await track.recording;
       if (!isCurrent()) return;
+      if (!recording?.size) { fallback(); return; }
+      const previousUrl = objectUrl.current;
       objectUrl.current = URL.createObjectURL(recording);
       audio.src = objectUrl.current;
+      if (previousUrl) URL.revokeObjectURL(previousUrl);
       audio.playbackRate = selectedRate.current;
       audio.onended = complete;
       audio.onerror = fallback;
-      audio.onplay = () => setMediaState('playing');
+      audio.onplay = () => {
+        if (!isCurrent()) return;
+        setMediaState('playing');
+        queueNext();
+      };
       audio.onpause = () => setMediaState('paused');
       await audio.play().catch(() => { if (isCurrent() && objectUrl.current) setMediaState('paused'); });
     } catch {
       fallback();
-    } finally {
-      clearTimeout(timeout);
     }
-  }, [clearMedia, stop]);
+  }, [clearMedia, stop, queueNext]);
 
   const advance = useCallback(() => {
-    if (!started.current || playback.current || !position || blocked || document.hidden || Date.now() - position.timestamp > 25_000) return;
+    const { places, position, language, blocked } = latest.current;
+    if (!started.current || playback.current || !position || blocked) return;
     const next = closestUnheard(places, position, heard.current, language);
     if (next) void speak(next);
-  }, [blocked, language, places, position, speak]);
+  }, [speak]);
+
+  useEffect(() => { continueTour.current = advance; }, [advance]);
+
+  useEffect(() => {
+    if (!enabled || mediaState !== 'playing') return;
+    const timer = window.setTimeout(queueNext, 1200);
+    return () => window.clearTimeout(timer);
+  }, [enabled, mediaState, position, language, places, queueNext]);
 
   useEffect(() => {
     if (blocked && enabled) stop();
     else if (enabled && !current) advance();
-  }, [advance, blocked, current, enabled, stop, visible]);
+  }, [advance, blocked, current, enabled, stop, visible, position, places, language]);
 
   useEffect(() => () => {
     started.current = false;
+    queued.current?.controller.abort();
+    queued.current = null;
     clearMedia();
     cancel.current?.();
   }, [clearMedia]);
@@ -179,7 +230,7 @@ export function useNearbyNarration(
   useEffect(() => {
     const media = navigator.mediaSession;
     if (!media || !current || mediaState === 'idle') return;
-    media.metadata = new MediaMetadata({ title: language === 'es' ? current.nameEs ?? current.name : current.name, artist: 'Smart Travel AI' });
+    media.metadata = new MediaMetadata({ title: language === 'es' ? current.nameEs ?? current.name : current.name, artist: 'Smart Travel AI', artwork: photo ? [{src: photo}] : [] });
     media.playbackState = mediaState === 'playing' ? 'playing' : mediaState === 'paused' ? 'paused' : 'none';
     media.setActionHandler('play', () => { void player.current?.play().catch(() => {}); });
     media.setActionHandler('pause', () => player.current?.pause());
@@ -189,9 +240,10 @@ export function useNearbyNarration(
       media.metadata = null;
       media.playbackState = 'none';
     };
-  }, [current, language, mediaState]);
+  }, [current, language, mediaState, photo]);
 
   function start() {
+    latest.current = { places, position, language, blocked };
     heard.current.clear();
     started.current = true;
     setFailed(false);
@@ -222,5 +274,5 @@ export function useNearbyNarration(
     else pauseNaturalNarration();
   }
 
-  return { enabled, current, failed, rate, mediaState, start, stop, changeRate, togglePlayback };
+  return { enabled, current, photo, failed, rate, mediaState, start, stop, changeRate, togglePlayback };
 }
