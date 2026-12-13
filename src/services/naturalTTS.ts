@@ -69,8 +69,9 @@ export function speakInstantNarration(text:string,onEnd:()=>void,language=localS
   narrationPaused = false;
   narrationLoading = true;
   utterance.lang = language === 'es' ? 'es-MX' : 'en-US';
-  utterance.rate = language === 'es' ? 0.9 : 1.04;
-  utterance.pitch = 1;
+  const profile=localStorage.getItem('smarttravel-voice');
+  utterance.rate = language === 'es' ? 0.9 : profile==='warm' ? 0.94 : profile==='bright' ? 1.12 : 1.04;
+  utterance.pitch = language === 'es' ? 1 : profile==='warm' ? 0.92 : profile==='bright' ? 1.1 : 1;
   const preferred = chooseBrowserVoice(language);
   if (preferred) {
     utterance.voice = preferred;
