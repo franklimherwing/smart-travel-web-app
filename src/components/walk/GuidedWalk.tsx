@@ -24,8 +24,8 @@ function instruction(t:Turn,lang:Lang){
   return road?`${base} ${{en:'onto',es:'hacia',pt:'na'}[lang]} ${road}`:base;
 }
 const fix=(p:UserPosition):Coord=>({latitude:p.lat,longitude:p.lng});
-export function GuidedWalk({card,next,position,denied,lang,tripId,landmarks,markerStyle,storySources,storyLicense,onEnd,onArrive,onNext}:{
-  card:DayCard;next:DayCard|null;position:UserPosition|null;denied:boolean;lang:Lang;tripId:string;landmarks:POI[];markerStyle:MarkerStyle;storySources?:POISource[];storyLicense?:boolean;
+export function GuidedWalk({card,next,position,denied,lang,tripId,landmarks,markerStyle,storySources,storyLicense,storyLanguage,onEnd,onArrive,onNext}:{
+  card:DayCard;next:DayCard|null;position:UserPosition|null;denied:boolean;lang:Lang;tripId:string;landmarks:POI[];markerStyle:MarkerStyle;storySources?:POISource[];storyLicense?:boolean;storyLanguage?:Lang;
   onEnd:()=>void;onArrive:(id:string)=>void;onNext:(card:DayCard)=>void;
 }){
   const appleLabel={en:'Apple Maps',es:'Mapas de Apple',pt:'Mapas da Apple'}[lang];
@@ -33,7 +33,7 @@ export function GuidedWalk({card,next,position,denied,lang,tripId,landmarks,mark
   const [route,setRoute]=useState<WalkRoute|null>(()=>position&&goal?localRoute(`${tripId}:${card.id}`,fix(position),goal):null),[problem,setProblem]=useState(false),[loading,setLoading]=useState(false);
   const [arrived,setArrived]=useState(false),[minimized,setMinimized]=useState(false),[follow,setFollow]=useState(true),[heading,setHeading]=useState(0),[attempt,setAttempt]=useState(0);
   const activeRequest=useRef<AbortController|null>(null),started=useRef(false),arrivalRef=useRef(false),lastFact=useRef(Date.now()),factIndex=useRef(0),spoken=useRef(new Set<string>()),offAt=useRef(0),lastReroute=useRef(0),progress=useRef(0);
-  const began=useRef(Date.now()),heard=useRef(new Set<string>());
+  const heard=useRef(new Set<string>()),intro=useRef(false);
   const exact=position&&position.accuracy<=60&&Date.now()-position.timestamp<25_000?position:null;
   const snapped=useMemo(()=>route&&exact?snapToRoute(route,fix(exact)):null,[route,exact]);
   const along=snapped&&snapped.off<=40?Math.max(progress.current,snapped.at):progress.current;
@@ -79,23 +79,28 @@ export function GuidedWalk({card,next,position,denied,lang,tripId,landmarks,mark
     if(arrivalRef.current)return;
     arrivalRef.current=true;setArrived(true);onArrive(card.id);
     const story=card.text.arrivalStory||card.note;
-    const storyLines=storyLicense?[(lang==='es'?'Según Wikipedia.':'From Wikipedia.'),...(story.match(/[^.!?]+[.!?]+|[^.!?]+$/g)??[story])]:[story];
-    const lines:Line[]=[...storyLines.map(text=>({text,file:card.text.audio?.arrival,kind:'arrival' as const})),...(card.text.facts??[]).map(text=>({text,kind:'arrival' as const})),{text:card.text.dontMiss??'',kind:'arrival'}].filter(x=>x.text.trim()) as Line[];
+    const storyLines=storyLicense?[storyLanguage==='es'?'Según Wikipedia.':'From Wikipedia.',story]:[story];
+    const lines:Line[]=[
+      ...storyLines.map(text=>({text,file:card.text.audio?.arrival,kind:'arrival' as const,language:storyLanguage})),
+      ...(card.text.facts??[]).map(text=>({text,kind:'arrival' as const,language:storyLanguage})),
+      {text:card.text.dontMiss??'',kind:'arrival'},
+    ].filter(x=>x.text.trim()) as Line[];
     if(lines.length)audio.tour(lines);
   }
   useEffect(()=>{
     if(!exact||!goal||arrivalRef.current||document.hidden)return;
     if(distanceMeters(exact,goal)<=60&&exact.accuracy<=35){arrive();return}
-    if(!route||!snapped||exact.accuracy>35)return;
-    if(snapped.off>40){
+    if(exact.accuracy>35)return;
+    if(snapped&&snapped.off>40){
       if(!offAt.current)offAt.current=Date.now();
       if(Date.now()-offAt.current>=15_000&&Date.now()-lastReroute.current>45_000&&navigator.onLine){
         lastReroute.current=Date.now();offAt.current=0;void load(exact,true);
       }
-      return;
+    }else{
+      offAt.current=0;progress.current=along;
     }
-    offAt.current=0;progress.current=along;
-    if(turn&&distance!==null){
+    if(audio.paused||audio.blocked)return;
+    if(snapped&&snapped.off<=40&&turn&&distance!==null){
       const stage=turnStage(distance),turnKey=`${turn.at}:${stage}`;
       if(stage&&!spoken.current.has(turnKey)){
         spoken.current.add(turnKey);
@@ -106,27 +111,33 @@ export function GuidedWalk({card,next,position,denied,lang,tripId,landmarks,mark
         return;
       }
     }
-    if((distance!==null&&distance<=120)||audio.playing||audio.paused||audio.blocked)return;
+    if((snapped&&snapped.off<=40&&distance!==null&&distance<=95)||audio.playing)return;
     const now=Date.now(),elapsed=now-lastFact.current;
-    if(now-began.current>=12_000&&(!heard.current.size&&!factIndex.current||elapsed>=60_000)){
+    if(!heard.current.size||elapsed>=45_000){
       const place=findWalkLandmark(landmarks,exact,{lat:goal.latitude,lng:goal.longitude},card.place.name,heard.current,lang);
       if(place){
         heard.current.add(place.key);lastFact.current=now;
         audio.announce({kind:'journey',text:place.text,language:place.voiceLang,title:place.title});return;
       }
     }
-    if(elapsed>=150_000){
-      const i=factIndex.current,text=card.text.journeyFacts?.[i];
-      if(text){lastFact.current=now;factIndex.current++;audio.announce({kind:'journey',text,file:card.text.audio?.journey?.[i]||undefined})}
+    if(!intro.current){
+      intro.current=true;lastFact.current=now;
+      audio.announce({kind:'journey',text:`${l.intro} ${card.place.name}.`});return;
     }
-  },[exact,goal,route,snapped,along,turn,distance]);
+    if(elapsed>=45_000){
+      const i=factIndex.current,text=card.text.journeyFacts?.[i];
+      if(text){lastFact.current=now;factIndex.current++;audio.announce({kind:'journey',text,language:storyLanguage,file:card.text.audio?.journey?.[i]||undefined})}
+    }
+  },[exact,goal,route,snapped,along,turn,distance,audio.paused,audio.blocked]);
 
   if(!goal)return null;
   const activeLabel=audio.line?.kind==='turn'?l.turn:audio.line?.kind==='journey'?l.journey:audio.line?l.story:l.journey;
+  const playIcon=audio.paused||audio.blocked?'play':'pause';
+  const playLabel=playIcon==='play'?l.play:l.pause;
   return <section className={'guided-walk '+(minimized?'walk-mini':'')} role="region" aria-label="Guided walk">
     <header className="walk-header"><div><small>{arrived?l.arrived:l.journey}</small><h2>{card.place.name}</h2></div><button onClick={()=>{audio.stop();onEnd()}}>{l.end}</button></header>
     {!minimized&&<>
-      {!arrived&&<div className="walk-turn" role="status"><TravelIcon name={turn?.modifier.includes('left')?'left':'right'}/><strong>{turn?instruction(turn,lang):denied?l.permission:problem?l.noroute:loading?l.routing:!position?l.waiting:l.ready}</strong>{distance!==null&&<b>{Math.round(distance)} m</b>}</div>}
+      {!arrived&&<div className="walk-turn" role="status"><TravelIcon name={turn?.modifier.includes('left')?'left':'right'}/><strong>{turn?instruction(turn,lang):denied?l.permission:problem?l.noroute:loading?l.routing:!exact?l.waiting:l.ready}</strong>{distance!==null&&<b>{Math.round(distance)} m</b>}</div>}
       {!arrived&&<Suspense fallback={<p role="status">{l.routing}</p>}><WalkMap position={position?fix(position):null} goal={goal} route={route} bearing={heading} follow={follow} markerStyle={markerStyle}/></Suspense>}
       {!arrived&&<div className="walk-actions"><button aria-pressed={follow} onClick={()=>{setFollow(!follow);if(!follow){const D=window.DeviceOrientationEvent as typeof DeviceOrientationEvent&{requestPermission?:()=>Promise<string>};void D?.requestPermission?.().catch(()=>null)}}}>{l.follow}</button>{problem&&<button onClick={()=>{started.current=false;setAttempt(v=>v+1)}}>{l.retry}</button>}<button onClick={arrive}>{l.arrive}</button><a className="walk-apple" href={maps(card.place,true)} target="_blank" rel="noopener noreferrer">{appleLabel}</a></div>}
       {arrived&&<div className="walk-story">
@@ -135,11 +146,12 @@ export function GuidedWalk({card,next,position,denied,lang,tripId,landmarks,mark
         {!!storySources?.length&&<div className="poi-sources">{storySources.map(s=><a key={s.url} href={s.url} target="_blank" rel="noreferrer">{s.label} ↗</a>)}{storyLicense&&<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>}</div>}
       </div>}
     </>}
-    <button type="button" style={{position:'absolute',right:16,bottom:'calc(110px + env(safe-area-inset-bottom, 0px))',zIndex:1000,width:52,height:52,borderRadius:'50%',background:'#1769d2',color:'#fff',border:'2px solid white',boxShadow:'0 2px 12px #0005',display:'grid',placeItems:'center'}} aria-label={audio.playing&&!audio.paused?l.pause:l.play} onClick={()=>{if(audio.line)audio.toggle();else audio.announce({kind:'journey',text:card.text.journeyFacts?.[0]??`${l.intro} ${card.place.name}.`,file:card.text.audio?.journey?.[0]||undefined})}}><TravelIcon name={audio.playing&&!audio.paused?'pause':'play'}/></button>
+    {!arrived&&<button type="button" className="walk-floating-audio" aria-label={playLabel} onClick={audio.toggle}><TravelIcon name={playIcon}/></button>}
     <footer className="walk-audio">
       <div><strong>{activeLabel}</strong>{audio.line?.title&&<span>{audio.line.title}</span>}{remaining!==null&&!arrived&&<span>{Math.round(remaining)} m · {min} min {l.distance}</span>}{audio.blocked&&<span>{l.needplay}</span>}</div>
-      <button onClick={()=>{if(audio.line)audio.toggle();else if(!arrived)audio.announce({kind:'journey',text:card.text.journeyFacts?.[0]??`${l.intro} ${card.place.name}.`,file:card.text.audio?.journey?.[0]||undefined})}} aria-label={audio.playing&&!audio.paused?l.pause:l.play}><TravelIcon name={audio.playing&&!audio.paused?'pause':'play'}/></button>
+      <button onClick={audio.toggle} aria-label={playLabel}><TravelIcon name={playIcon}/></button>
       <button onClick={audio.repeat} disabled={!audio.line}>{l.repeat}</button>
+      <button onClick={audio.skip} disabled={!audio.line}>{({en:'Skip',es:'Saltar',pt:'Pular'})[lang]}</button>
       {arrived&&<button onClick={()=>setMinimized(v=>!v)}>{minimized?l.return:l.browse}</button>}
       {arrived&&!audio.playing&&next&&<button onClick={()=>{audio.stop();onNext(next)}}>{l.next}</button>}
     </footer>

@@ -3,15 +3,35 @@ import type { Lang } from '../../utils/dayCards';
 export type Line={kind:'turn'|'journey'|'arrival';text:string;file?:string;language?:Lang;title?:string};
 let mediaPlayer:HTMLAudioElement|null=null;
 export function primeWalkAudio(){
-  if(mediaPlayer)return;
-  // Prime the same element on GO so Safari can play subsequent real tracks.
-  const a=new Audio('/city-packs/prime.mp3');mediaPlayer=a;
-  void a.play().catch(()=>{});
+  if(!mediaPlayer)mediaPlayer=new Audio('/city-packs/prime.mp3');
+  if(mediaPlayer.src.endsWith('/prime.mp3'))void mediaPlayer.play().catch(()=>{});
+  if(window.speechSynthesis){
+    const primer=new SpeechSynthesisUtterance(' ');
+    primer.volume=0;
+    window.speechSynthesis.speak(primer);
+  }
+}
+// Keep utterances short so long stories can advance and resume on mobile Safari.
+export function speechChunks(text:string){
+  const chunks:string[]=[];
+  let rest=text.trim().replace(/\s+/g,' ');
+  while(rest.length>190){
+    const window=rest.slice(0,191);
+    const boundaries=Array.from(window.matchAll(/[.!?…]\s/g));
+    const sentence=boundaries[boundaries.length-1]?.index;
+    const split=sentence!==undefined&&sentence>65?sentence+1:window.lastIndexOf(' ');
+    const end=split>0?split:190;
+    chunks.push(rest.slice(0,end));
+    rest=rest.slice(end).trimStart();
+  }
+  if(rest)chunks.push(rest);
+  return chunks;
 }
 const locale={en:'en-US',es:'es-ES',pt:'pt-PT'};
 export function useWalkAudio(language:Lang,title:string){
   const [line,setLine]=useState<Line|null>(null),[playing,setPlaying]=useState(false),[paused,setPaused]=useState(false),[blocked,setBlocked]=useState(false);
   const current=useRef<Line|null>(null),token=useRef(0),queue=useRef<Line[]>([]),audio=useRef<HTMLAudioElement|null>(null),speech=useRef<SpeechSynthesisUtterance|null>(null),isPaused=useRef(false);
+  const chunk=useRef(0);
   function clean(){
     token.current++;
     if(audio.current){audio.current.pause();audio.current.onended=null;audio.current.onerror=null;audio.current=null}
@@ -20,18 +40,21 @@ export function useWalkAudio(language:Lang,title:string){
   function stop(){
     clean();queue.current=[];current.current=null;setPlaying(false);setBlocked(false);setLine(null);setPaused(false);isPaused.current=false;
   }
-  function play(x:Line){
+  function play(x:Line,from=0){
+    chunk.current=from;
     clean();const started=token.current;current.current=x;setLine(x);setBlocked(false);setPaused(false);isPaused.current=false;setPlaying(true);
-    function done(){if(started!==token.current)return;setPlaying(false);const next=queue.current.shift();if(next)play(next)}
+    function done(){if(started!==token.current)return;setPlaying(false);audio.current=null;speech.current=null;const next=queue.current.shift();if(next)play(next)}
     function failed(){if(started!==token.current)return;setPlaying(false);setBlocked(true)}
+    const parts=speechChunks(x.text);
     function speak(){
       if(started!==token.current)return;
       if(!window.speechSynthesis){failed();return}
+      if(chunk.current>=parts.length){done();return}
       const voiceLanguage=x.language??language;
-      const u=new SpeechSynthesisUtterance(x.text);u.lang=locale[voiceLanguage];u.rate=x.kind==='turn'?1.06:.92;
+      const u=new SpeechSynthesisUtterance(parts[chunk.current]);u.lang=locale[voiceLanguage];u.rate=x.kind==='turn'?1.06:.92;
       const voice=window.speechSynthesis.getVoices().find(v=>v.localService&&v.lang.toLowerCase().startsWith(voiceLanguage));
       if(voice)u.voice=voice;
-      speech.current=u;u.onend=done;u.onerror=failed;window.speechSynthesis.speak(u);
+      speech.current=u;u.onend=()=>{if(started===token.current){chunk.current++;speak()}};u.onerror=failed;window.speechSynthesis.speak(u);
     }
     if(x.file){
       const a=mediaPlayer??new Audio();mediaPlayer=a;audio.current=a;a.src=x.file;
@@ -46,19 +69,32 @@ export function useWalkAudio(language:Lang,title:string){
   }
   function tour(lines:Line[]){
     if(!lines.length)return;
+    if(isPaused.current){clean();queue.current=lines;current.current=null;setPlaying(false);setBlocked(false);setLine(null);return}
     queue.current=lines.slice(1);play(lines[0]);
   }
   function toggle(){
-    if(!current.current)return;
-    if(blocked||(!playing&&!paused)){play(current.current);return}
     if(paused){
-      if(audio.current)void audio.current.play().catch(()=>setBlocked(true));
-      else window.speechSynthesis?.resume();
       isPaused.current=false;setPaused(false);
-    }else{
-      if(audio.current)audio.current.pause();else window.speechSynthesis?.pause();
-      isPaused.current=true;setPaused(true);
+      if(audio.current){
+        const player=audio.current,started=token.current;
+        void player.play().catch(()=>{if(started===token.current){setPlaying(false);setBlocked(true)}});
+      }else if(current.current&&playing)play(current.current,chunk.current);
+      else if(queue.current.length)play(queue.current.shift()!);
+      return;
     }
+    if(blocked&&current.current){play(current.current,chunk.current);return}
+    if(audio.current)audio.current.pause();
+    else if(speech.current)clean();
+    isPaused.current=true;setPaused(true);
+  }
+  function skip(){
+    const next=queue.current.shift();
+    if(next){
+      if(isPaused.current){clean();queue.current.unshift(next);current.current=null;setLine(null);setPlaying(false)}
+      else play(next);
+      return;
+    }
+    clean();current.current=null;setLine(null);setPlaying(false);setBlocked(false);
   }
   function repeat(){if(current.current)play(current.current)}
   useEffect(()=>{
@@ -67,11 +103,11 @@ export function useWalkAudio(language:Lang,title:string){
     try{
       ms.metadata=new MediaMetadata({title,artist:'Smart Travel AI'});
       ms.playbackState=playing&&!paused?'playing':line?'paused':'none';
-      ms.setActionHandler('play',()=>{if(paused||!playing)toggle()});
+      ms.setActionHandler('play',()=>{if(paused||blocked)toggle();else if(!playing&&current.current)repeat()});
       ms.setActionHandler('pause',()=>{if(playing&&!paused)toggle()});
     }catch{/* Not supported on every web runtime. */}
     return()=>{try{ms.setActionHandler('play',null);ms.setActionHandler('pause',null)}catch{/* No action support. */}};
   },[title,playing,paused,line,blocked]);
   useEffect(()=>()=>{clean();if(navigator.mediaSession)navigator.mediaSession.metadata=null},[]);
-  return {line,playing,paused,blocked,announce,tour,toggle,repeat,stop};
+  return {line,playing,paused,blocked,announce,tour,toggle,repeat,skip,stop};
 }

@@ -1219,3 +1219,6 @@ button:active { transform: scale(.96); }
 }
 .poi-wiki-extract{white-space:pre-line}
 .poi-source-credit{font-size:12px;line-height:1.45}
+
+.walk-floating-audio{position:absolute;right:16px;bottom:calc(120px + env(safe-area-inset-bottom, 0px));z-index:1000;width:52px;height:52px;border-radius:50%;background:#1769d2;color:#fff;border:2px solid white;box-shadow:0 2px 12px #0005;display:grid;place-items:center}
+.guided-walk .walk-floating-audio .travel-icon{color:#fff}
