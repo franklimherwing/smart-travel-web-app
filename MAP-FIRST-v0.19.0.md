@@ -19,3 +19,9 @@ The production backup is recorded in README. This branch is isolated from main.
 
 ## Testing
 `SKIP_CITY_REFRESH=1 npm run build` passed TypeScript and Vite. `scripts/test-map-first.cjs` describes a 390px mobile simulation using Playwright and mocked routing; an actual device test remains necessary for GPS and lock-screen playback. Run with a local preview running and a supported Chromium executable, e.g. `CHROMIUM_PATH=/path/to/chrome node scripts/test-map-first.cjs`.
+
+## Preview verification and release gate (2026-12-16)
+- The first two Cloudflare preview builds succeeded, but neither fetched the Venice catalog: the primary Overpass call failed and its public mirror returned a non-JSON response. The checked-in pack is empty, so the preview shows the three existing curated Venice stops only. Do not promote this as the full upgrade until the verified inventory is bundled.
+- If the build network cannot reach Overpass, a trusted, freshly exported Overpass JSON file may be supplied with `OVERPASS_FILE=/path/to/venice-overpass.json REQUIRE_VENICE_PACK=1 npm run data:refresh`. Review the generated catalog and photo licenses, commit the generated TypeScript, manifest, and permitted WebP assets on this branch, and rerun the build with `SKIP_CITY_REFRESH=1`. Do not use fabricated or unlicensed records.
+- Browser preview checks: Today opens on the map; collapsed/half/full sheet buttons; place details, Next and Close; in-app walking screen and manual arrival; map and Near Me filters; English/Spanish menu switching; dark AI welcome message readability. Location permission was unavailable, so live GPS arrival and iPhone lock-screen playback are unverified. The 390px automated test is provided but could not run because the local Chromium executable was unavailable; desktop preview was 480px wide.
+- Two high-severity dependency audit findings were reported by Cloudflare; review and remediate before promotion.
