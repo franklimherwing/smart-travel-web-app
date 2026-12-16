@@ -28,8 +28,8 @@ const words={
 } as const;
 
 export function PrivateItinerary({onClose,position,locationError,language,narrationPlaces,markerStyle}:{onClose:()=>void;position:UserPosition|null;locationError:string|null;language:string;narrationPlaces:POI[];markerStyle:MarkerStyle}){
- const initial=language==='es'?'es':'en';
- const [lang,setLang]=useState<Lang>(()=>{const v=readLocal('smarttravel-day-lang');return v==='es'||v==='pt'||v==='en'?v:initial});
+ const initial=language==='pt'?'pt':language==='es'?'es':'en';
+ const [lang,setLang]=useState<Lang>(()=>{const v=readLocal('smarttravel-day-lang');return language==='pt'?'pt':v==='es'||v==='pt'||v==='en'?v:initial});
  const l=words[lang];
  const [trip,setTrip]=useState<ReturnType<typeof parseTrip>|null>(null),[old,setOld]=useState<Record<string,unknown>>({});
  const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[savingRoutes,setSavingRoutes]=useState(false);
@@ -151,7 +151,7 @@ export function PrivateItinerary({onClose,position,locationError,language,narrat
          const isOpen=open===c.id,previous=cards[index-1]?.place.coordinates;
          const start=present??(previous?{lat:previous.latitude,lng:previous.longitude}:null);
          const metric=walkMetrics(start,c.place,lang),checked=visited[c.id]===true,meal=l.meals[c.meal as keyof typeof l.meals];
-         return <article className="day-card" key={c.id}>
+         return <article className={'day-card'+(checked?' complete':'')} key={c.id}>
            <div className="day-card-top"><button className="day-card-check" aria-pressed={checked} aria-label={`${checked?l.visited:l.unvisited}: ${c.place.name}`} onClick={()=>update({[c.id]:!checked})}><span aria-hidden="true">{checked?'✓':''}</span></button>
              <span className="day-card-time">{[c.time,meal].filter(Boolean).join(' · ')} {c.booked&&<span role="img" aria-label={l.ticket}>🎟</span>}</span>
              <span className={'day-card-price'+(c.price?.isFree?' free':'')} aria-label={!c.price?l.missing:undefined}>{c.price?(c.price.isFree?l.free:displayPrice(c.price,lang)):'—'}</span>
@@ -159,12 +159,12 @@ export function PrivateItinerary({onClose,position,locationError,language,narrat
            <div className="day-card-content">
              <button className="day-card-toggle" aria-expanded={isOpen} onClick={()=>setOpen(isOpen?null:c.id)}>
                <strong>{c.place.name}</strong>
-               <span className="day-card-rule"><b>{c.kind==='coffee'?l.drink:c.kind==='sight'?l.see:l.eat}</b>{c.text.seeItems?.map((t,i)=><span className="day-card-bullet" key={i}>• {t}</span>)}</span>
-               <span className="day-card-rule day-card-address">📍 {c.place.address}{metric?' · '+metric:''}</span>
+
+               <span className="day-card-rule day-card-address">📍 {metric??c.place.address}</span>
              </button>
-             <button className="day-card-go" disabled={!c.place.coordinates} title={!c.place.coordinates?l.unavailable:undefined} aria-label={`${l.goTo} ${c.place.name}`} aria-haspopup="dialog" onClick={()=>setChoice(c)}>{l.go} →</button>
+             <button className="day-card-go" disabled={!c.place.coordinates} title={!c.place.coordinates?l.unavailable:undefined} aria-label={`${l.goTo} ${c.place.name}`} onClick={()=>showWalk(c)}>{l.go} →</button>
            </div>
-           {isOpen&&<div className="day-card-expanded">
+           {isOpen&&<div className="day-card-expanded"><p>{c.place.address}</p>{!!c.text.seeItems?.length&&<><h4>{c.kind==='coffee'?l.drink:c.kind==='sight'?l.see:l.eat}</h4><ul>{c.text.seeItems.map((item,i)=><li key={i}>{item}</li>)}</ul></>}
              {c.photo&&<img src={c.photo} alt={c.place.name} loading="lazy" referrerPolicy="no-referrer"/>}
              {(c.text.arrivalStory||c.note)&&<><h4>{l.story}</h4><p>{c.text.arrivalStory||c.note}</p></>}
              {c.text.arrivalStory&&c.note&&<><h4>{l.notes}</h4><p>{c.note}</p></>}

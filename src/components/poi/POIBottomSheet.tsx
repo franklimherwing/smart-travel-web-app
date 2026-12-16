@@ -1,7 +1,8 @@
 import { wikiAudioExcerpt } from '../../utils/wikiLandmarkResearch';
 import { TravelIcon, categoryIcon } from '../TravelIcon';
 import { categoryLabel, categoryOf } from '../../data/categories';
-import { useEffect, useState } from 'react';
+import { useLandmarkPhoto } from '../../hooks/useLandmarkPhoto';
+import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import type { POI } from '../../types/poi';
 import type { UserPosition } from '../../hooks/useGeolocation';
@@ -66,6 +67,8 @@ export function POIBottomSheet({
   language?: string;
   kidMode?: boolean;
 }) {
+  const photo=useLandmarkPhoto(poi);
+  const swipe=useRef<{x:number;y:number}|null>(null);
   const [speaking, setSpeaking] = useState(false);
   const [loadingSpeech, setLoadingSpeech] = useState(false);
   const [notice, setNotice] = useState('');
@@ -139,52 +142,21 @@ export function POIBottomSheet({
       animate={{ y: 0 }}
       exit={{ y: '110%' }}
       transition={{ type: 'spring', stiffness: 360, damping: 34 }}
-      aria-label={`Details for ${poi.name}`}
+      aria-label={language==='es'?'Detalles de '+displayName:'Details for '+displayName}
+      onTouchStart={e=>{swipe.current={x:e.touches[0].clientX,y:e.touches[0].clientY}}}
+      onTouchEnd={e=>{const start=swipe.current;swipe.current=null;if(!start)return;const x=e.changedTouches[0].clientX-start.x,y=e.changedTouches[0].clientY-start.y;if(Math.abs(x)>60&&Math.abs(x)>Math.abs(y)*1.5){if(x<0&&nextPOI)onNextPOI();if(x>0&&previousPOI)onPreviousPOI()}}}
     >
-      <div className="sheet-handle" />
-      <button className={`favorite-corner ${saved ? "saved" : ""}`} onClick={onToggleSaved} aria-pressed={saved} aria-label={saved ? "Remove from favorites" : "Add to favorites"}><TravelIcon name="star" solid={saved}/></button>
-      <button className="sheet-close" onClick={onClose} aria-label="Close place details"><TravelIcon name="close"/></button>
-
-      <div className="poi-title-row">
-        <div className="poi-hero-icon" aria-hidden="true"><TravelIcon name={categoryIcon(categoryOf(poi))}/></div>
-        <div>
-          <span className="poi-category">{categoryLabel(categoryOf(poi), language)}</span>
-          <h2>{displayName}</h2>
-          <p className="poi-distance">
-            {distance !== null ? formatDistance(distance, language) : (language === 'es' ? 'Distancia disponible con GPS' : 'Distance available with GPS')}
-            {walkMinutes ? (language === 'es' ? ` · aprox. ${walkMinutes} min caminando` : ` · about ${walkMinutes} min walk`) : ''}
-          </p>
-        </div>
-      </div>
-
-
-      {(previousPOI || nextPOI) && <div className="poi-skip-nav">
-        <button onClick={onPreviousPOI} disabled={!previousPOI} aria-label={language==='es'?'Lugar anterior':'Previous place'}><TravelIcon name="left"/></button>
-        <span>{language==='es'?'Cambiar lugar':'Switch place'}</span>
-        <button onClick={onNextPOI} disabled={!nextPOI} aria-label={language==='es'?'Siguiente lugar':'Next place'}><TravelIcon name="right"/></button>
-      </div>}
-
+      <div className="simple-card-photo">{photo||poi.imageUrl?<img src={photo??poi.imageUrl} alt={displayName} referrerPolicy="no-referrer"/>:<div className="simple-photo-placeholder"><TravelIcon name={categoryIcon(categoryOf(poi))}/></div>}<button className="sheet-close" onClick={onClose} aria-label={language==='es'?'Cerrar detalles':'Close place details'}><TravelIcon name="close"/></button></div>
+      <div className="simple-card-body">
+      <h2>{displayName}</h2><p className="poi-distance">{distance!==null?formatDistance(distance,language):(language==='es'?'Distancia con GPS':'Distance with GPS')}{walkMinutes?` · ${walkMinutes} min`:''}</p>
+      {!!displayFacts.length&&<div className="simple-card-facts"><h3>{categoryOf(poi)==='food'?(language==='es'?'COMERÁS':'YOU WILL EAT'):(language==='es'?'VERÁS':'YOU WILL SEE')}</h3><ul>{displayFacts.slice(0,3).map((fact,i)=><li key={i}>{fact}</li>)}</ul></div>}
       <p className="poi-description">{displayShort}{shortWiki&&<> · <a href={poi.wikiResearch!.article} target="_blank" rel="noreferrer">Wikipedia</a></>} {spanishMissing&&<small className="english-only-badge">{t(language,'englishOnly')}</small>}</p>
-
-      <div className="poi-actions four">
-        <button onClick={listen} aria-live="polite" aria-busy={loadingSpeech} className={speaking ? 'listening' : ''}>
-          <TravelIcon name={loadingSpeech?'loading':speaking?'stop':'headphones'}/>
-          <strong>{loadingSpeech ? (language === 'es' ? 'Cargando audio…' : 'Loading audio…') : speaking ? (language === 'es' ? 'Reproduciendo · detener' : 'Playing · stop') : speechError ? (language === 'es' ? 'Reintentar audio' : 'Retry audio') : (language === 'es' ? 'Escuchar' : 'Listen')}</strong>
-        </button>
-        <button onClick={() => setExpanded(value => !value)}>
-          <TravelIcon name="book"/>
-          <strong>{expanded ? (language === 'es' ? 'Menos' : 'Less') : (language === 'es' ? 'Historia' : 'Full Story')}</strong>
-        </button>
-        <button onClick={onAskAI}>
-          <TravelIcon name="spark"/>
-          <strong>{language === 'es' ? 'Preguntar IA' : 'Ask AI'}</strong>
-        </button>
-        <button onClick={onDirections}>
-          <TravelIcon name="external"/>
-          <strong>{language === 'es' ? 'Cómo llegar' : 'Directions'}</strong>
-        </button>
+      <div className="simple-sticky-go"><button className="simple-primary" onClick={onDirections}>{language==='es'?'IR':'GO'}</button></div>
+      <div className="simple-card-actions">
+        <button onClick={listen} aria-live="polite" aria-busy={loadingSpeech}><TravelIcon name={loadingSpeech?'loading':speaking?'stop':'headphones'}/>{loadingSpeech?(language==='es'?'Cargando…':'Loading…'):speaking?(language==='es'?'Detener':'Stop'):(language==='es'?'Escuchar':'Listen')}</button>
+        <button onClick={onNextPOI} disabled={!nextPOI}>{language==='es'?'Siguiente lugar':'Next place'}<TravelIcon name="chevron"/></button>
       </div>
-
+      <div className="simple-card-actions"><button onClick={()=>setExpanded(v=>!v)}>{expanded?(language==='es'?'Menos':'Less'):(language==='es'?'Historia completa':'Full story')}</button><button onClick={onAskAI}>{language==='es'?'Preguntar IA':'Ask AI'}</button><button onClick={onToggleSaved} aria-pressed={saved} aria-label={saved?(language==='es'?'Quitar de guardados':'Remove from saved'):(language==='es'?'Guardar lugar':'Save place')}><TravelIcon name="star" solid={saved}/></button></div>
       {notice && <p className="poi-notice" role="status">{notice}</p>}
 
       {expanded && (
@@ -205,21 +177,6 @@ export function POIBottomSheet({
 
 
 
-      {nextPOI && (
-        <button className="next-stop-card next-stop-button" onClick={onNextPOI}>
-          <TravelIcon name="pin"/>
-          <div>
-            <small>{language === 'es' ? 'PRÓXIMA PARADA CERCANA' : 'NEXT NEARBY STOP'}</small>
-            <strong>{language === 'es' && nextPOI.nameEs ? nextPOI.nameEs : nextPOI.name}</strong>
-            <em>{language === 'es' ? 'Toca para ir allí y abrir su historia' : 'Tap to fly there and open its story'}</em>
-          </div>
-          <TravelIcon name="right"/>
-        </button>
-      )}
-
-      <div className="poi-meta">
-        {position && <span><TravelIcon name="pin"/> {language === 'es' ? 'Radio de aviso' : 'Trigger radius'}: {poi.triggerRadius} m</span>}
-        <span><TravelIcon name="all"/> {destinationName}</span>
       </div>
     </motion.section>
   );

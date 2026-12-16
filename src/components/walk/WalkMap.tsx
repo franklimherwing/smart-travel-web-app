@@ -17,7 +17,7 @@ export function WalkMap({position,goal,route,bearing,follow,markerStyle}:{positi
     try {
       m=new maplibregl.Map({container:node.current,center:coord(goal),zoom:15,attributionControl:false,style:{
         version:8,sources:{osm:{type:'raster',tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,maxzoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'}},
-        layers:[{id:'pale',type:'background',paint:{'background-color':'#edf1ee'}},{id:'map',type:'raster',source:'osm'}],
+        layers:[{id:'pale',type:'background',paint:{'background-color':'#F3F4F6'}},{id:'map',type:'raster',source:'osm',paint:{'raster-saturation':-.65,'raster-brightness-min':.05}}],
       }});
     }catch{setFailed(true);return}
     map.current=m;
@@ -32,7 +32,7 @@ export function WalkMap({position,goal,route,bearing,follow,markerStyle}:{positi
     m.on('style.load',()=>{
       m.addSource('walk',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
       m.addLayer({id:'walk-outline',type:'line',source:'walk',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#fff','line-width':9}});
-      m.addLayer({id:'walk-line',type:'line',source:'walk',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#0f766e','line-width':6}});
+      m.addLayer({id:'walk-line',type:'line',source:'walk',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#0f766e','line-width':5}});
       setReady(true);
     });
     return()=>{clearTimeout(fallback);resize.disconnect();marker.current=null;map.current=null;m.remove()};
@@ -76,7 +76,7 @@ function FallbackMove({position,route,follow}:{position:Coord|null;route:WalkRou
 function FallbackMap({position,goal,route,follow,markerStyle}:{position:Coord|null;goal:Coord;route:WalkRoute|null;follow:boolean;markerStyle:MarkerStyle}){
   return <MapContainer center={latLng(goal)} zoom={15} zoomControl={false} className="walk-map" aria-label="Walking route map">
     <TileLayer url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" attribution="© OpenStreetMap contributors"/>
-    {route&&<><Polyline positions={route.path.map(latLng)} pathOptions={{color:'#fff',weight:9}}/><Polyline positions={route.path.map(latLng)} pathOptions={{color:'#0f766e',weight:6}}/></>}
+    {route&&<><Polyline positions={route.path.map(latLng)} pathOptions={{color:'#fff',weight:9}}/><Polyline positions={route.path.map(latLng)} pathOptions={{color:'#0f766e',weight:5}}/></>}
     <CircleMarker center={latLng(goal)} radius={8} pathOptions={{color:'#fff',weight:2,fillColor:'#0f766e',fillOpacity:1}}/>
     {position&&<LocationMarker at={latLng(position)} style={markerStyle}/>}
     <FallbackMove position={position} route={route} follow={follow}/>

@@ -24,7 +24,7 @@ export function WalkDirectionsPicker({place,lang,onClose,onWalk}:{place:Place|nu
       </header>
       <div className="walk-chooser-options">
         <button onClick={onWalk}><TravelIcon name="pin"/>{l.inside}</button>
-        <a href={maps(place,true)} target="_blank" rel="noopener noreferrer" onClick={onClose}><TravelIcon name="external"/>{l.apple}</a>
+
         <small className="walk-route-disclosure">{l.notice}</small>
       </div>
     </>}

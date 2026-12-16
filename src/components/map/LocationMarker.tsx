@@ -5,8 +5,8 @@ import L from 'leaflet';
 export type MarkerStyle = 'dot' | 'male' | 'female';
 export const markerOptions:MarkerStyle[]=['dot','male','female'];
 export const markerLabel=(style:MarkerStyle,es:boolean)=>es
-  ? {dot:'Punto azul',male:'Explorador con mochila',female:'Exploradora con mochila'}[style]
-  : {dot:'Blue dot',male:'Male backpacker',female:'Female backpacker'}[style];
+  ? {dot:'Punto verde azulado',male:'Explorador con mochila',female:'Exploradora con mochila'}[style]
+  : {dot:'Teal dot',male:'Male backpacker',female:'Female backpacker'}[style];
 
 export function paintLocationGlyph(g:Element,style:MarkerStyle){
   g.className='gps-marker-glyph gps-marker-glyph--'+style;
@@ -21,7 +21,7 @@ export function LocationMarker({at,style,onCustomize,es=false}:{at:[number,numbe
     const glyph=document.createElement('span');
     glyph.setAttribute('aria-hidden','true');
     b.append(glyph);
-    return {button:b,icon:L.divIcon({className:'gps-marker-frame',html:b,iconSize:[44,44],iconAnchor:[22,22]})};
+    return {button:b,icon:L.divIcon({className:'gps-marker-frame',html:b,iconSize:[48,48],iconAnchor:[24,24]})};
   });
   const canCustomize=!!onCustomize;
   useEffect(()=>{

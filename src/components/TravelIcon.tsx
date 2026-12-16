@@ -1,5 +1,10 @@
-export type IconName = 'camera'|'speaker'|'headphones'|'voice'|'search'|'pin'|'calendar'|'clock'|'shuffle'|'history'|'food'|'book'|'chart'|'nature'|'all'|'star'|'left'|'right'|'external'|'spark'|'close'|'more'|'pause'|'play'|'stop'|'loading'|'mic'|'info'|'like'|'moon'|'child';
+export type IconName = 'camera'|'speaker'|'headphones'|'voice'|'search'|'pin'|'calendar'|'clock'|'shuffle'|'history'|'food'|'book'|'chart'|'nature'|'all'|'star'|'left'|'right'|'external'|'spark'|'close'|'more'|'pause'|'play'|'stop'|'loading'|'mic'|'info'|'like'|'moon'|'child'|'map'|'chevron'|'settings'|'download'|'language';
 const paths:Record<IconName,string> = {
+  map:'M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2z M9 3v16 M15 5v16',
+  chevron:'M9 5l7 7-7 7',
+  settings:'M4 7h16 M4 17h16 M9 4v6 M15 14v6',
+  download:'M12 3v12 M7 10l5 5 5-5 M4 17v4h16v-4',
+  language:'M3 5h13 M9 3v2 M5 9c2 4 5 6 9 8 M13 5c-1 6-5 10-10 13 M14 21l4-10 4 10 M16 17h4',
   camera:'M3 7h4l2-3h6l2 3h4v13H3z M16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
   speaker:'M3 9h5l5-4v14l-5-4H3z M16 9a5 5 0 0 1 0 6 M19 6a9 9 0 0 1 0 12',
   headphones:'M3 13v-2a9 9 0 0 1 18 0v2 M3 13h3v7H4a1 1 0 0 1-1-1z M21 13h-3v7h2a1 1 0 0 0 1-1z',

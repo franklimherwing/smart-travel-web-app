@@ -9,5 +9,5 @@ export function TourOverview({stops,onStart,onClose,language='en',minutes,onMinu
  <div className="tour-time-picker"><strong>{t(language,'timeAvailable')}</strong><div>{[15,30,45,60,90].map(n=><button key={n} className={minutes===n?'active':''} onClick={()=>onMinutes(n)}>{n} {t(language,'minutes')}</button>)}</div></div>
  <p className="tour-summary">{stops.length} {language==='es'?'paradas':'stops'} · {t(language,'fitsIn',{n:estimated})}</p>
  <div className="tour-metrics"><span>📏 {t(language,'distance',{n:km.toFixed(1)})}</span><span>🚶 {t(language,'walkTime',{n:walk})}</span><span>↕ {t(language,'elevation')}: {t(language,elevation)}</span><span>♿ {t(language,'stepFree')}: {t(language,'unknown')}</span></div>
- <ol>{stops.map((p,i)=><li key={p.id}><span>{i+1}</span><div><strong>{p.emoji} {language==='es'?(p.nameEs??p.name):p.name}</strong><small>{categoryLabel(categoryOf(p),language)}</small></div></li>)}</ol><button className="tour-start" onClick={onStart}>{language==='es'?'Comenzar tour':'Start tour'}</button></section>;
+ <ol>{stops.map((p,i)=><li key={p.id}><span>{i+1}</span><div><strong>{language==='es'?(p.nameEs??p.name):p.name}</strong><small>{categoryLabel(categoryOf(p),language)}</small></div></li>)}</ol><button className="tour-start" onClick={onStart}>{language==='es'?'Comenzar tour':'Start tour'}</button></section>;
 }

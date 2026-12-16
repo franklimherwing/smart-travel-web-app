@@ -134,26 +134,16 @@ export function GuidedWalk({card,next,position,denied,lang,tripId,landmarks,mark
   const activeLabel=audio.line?.kind==='turn'?l.turn:audio.line?.kind==='journey'?l.journey:audio.line?l.story:l.journey;
   const playIcon=audio.paused||audio.blocked?'play':'pause';
   const playLabel=playIcon==='play'?l.play:l.pause;
-  return <section className={'guided-walk '+(minimized?'walk-mini':'')} role="region" aria-label="Guided walk">
-    <header className="walk-header"><div><small>{arrived?l.arrived:l.journey}</small><h2>{card.place.name}</h2></div><button onClick={()=>{audio.stop();onEnd()}}>{l.end}</button></header>
-    {!minimized&&<>
-      {!arrived&&<div className="walk-turn" role="status"><TravelIcon name={turn?.modifier.includes('left')?'left':'right'}/><strong>{turn?instruction(turn,lang):denied?l.permission:problem?l.noroute:loading?l.routing:!exact?l.waiting:l.ready}</strong>{distance!==null&&<b>{Math.round(distance)} m</b>}</div>}
-      {!arrived&&<Suspense fallback={<p role="status">{l.routing}</p>}><WalkMap position={position?fix(position):null} goal={goal} route={route} bearing={heading} follow={follow} markerStyle={markerStyle}/></Suspense>}
-      {!arrived&&<div className="walk-actions"><button aria-pressed={follow} onClick={()=>{setFollow(!follow);if(!follow){const D=window.DeviceOrientationEvent as typeof DeviceOrientationEvent&{requestPermission?:()=>Promise<string>};void D?.requestPermission?.().catch(()=>null)}}}>{l.follow}</button>{problem&&<button onClick={()=>{started.current=false;setAttempt(v=>v+1)}}>{l.retry}</button>}<button onClick={arrive}>{l.arrive}</button><a className="walk-apple" href={maps(card.place,true)} target="_blank" rel="noopener noreferrer">{appleLabel}</a></div>}
-      {arrived&&<div className="walk-story">
-        {card.photo&&<img src={card.photo} alt={card.place.name} loading="lazy" referrerPolicy="no-referrer"/>}
-        <h3>{l.story}</h3>{(audio.line?.kind==='arrival'&&audio.line.text)?<p aria-live="polite">{audio.line.text}</p>:<p>{card.text.arrivalStory||card.note||l.noStory}</p>}
-        {!!storySources?.length&&<div className="poi-sources">{storySources.map(s=><a key={s.url} href={s.url} target="_blank" rel="noreferrer">{s.label} ↗</a>)}{storyLicense&&<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>}</div>}
-      </div>}
-    </>}
-    {!arrived&&<button type="button" className="walk-floating-audio" aria-label={playLabel} onClick={audio.toggle}><TravelIcon name={playIcon}/></button>}
-    <footer className="walk-audio">
-      <div><strong>{activeLabel}</strong>{audio.line?.title&&<span>{audio.line.title}</span>}{remaining!==null&&!arrived&&<span>{Math.round(remaining)} m · {min} min {l.distance}</span>}{audio.blocked&&<span>{l.needplay}</span>}</div>
-      <button onClick={audio.toggle} aria-label={playLabel}><TravelIcon name={playIcon}/></button>
-      <button onClick={audio.repeat} disabled={!audio.line}>{l.repeat}</button>
-      <button onClick={audio.skip} disabled={!audio.line}>{({en:'Skip',es:'Saltar',pt:'Pular'})[lang]}</button>
-      {arrived&&<button onClick={()=>setMinimized(v=>!v)}>{minimized?l.return:l.browse}</button>}
-      {arrived&&!audio.playing&&next&&<button onClick={()=>{audio.stop();onNext(next)}}>{l.next}</button>}
+  return <section className="guided-walk simple-walk" role="region" aria-label={lang==='es'?'Caminata guiada':lang==='pt'?'Caminhada guiada':'Guided walk'}>
+    <header className="walk-header"><div className="simple-walk-pill">{arrived&&<span className="simple-arrival-check">✓</span>}<h2>{card.place.name}</h2>{min!==null&&!arrived&&<span> · {min} min</span>}</div></header>
+    {!arrived&&<><Suspense fallback={<p role="status">{l.routing}</p>}><WalkMap position={position?fix(position):null} goal={goal} route={route} bearing={heading} follow={follow} markerStyle={markerStyle}/></Suspense><div className="simple-walk-message" role="status">{turn?instruction(turn,lang):denied?l.permission:problem?l.noroute:loading?l.routing:!exact?l.waiting:l.ready}{distance!==null&&<strong> · {Math.round(distance)} m</strong>}</div></>}
+    {arrived&&<div className="walk-story"><p role="status" className="simple-arrival"><span className="simple-arrival-check">✓</span> {l.arrived}</p>{card.photo&&<img src={card.photo} alt={card.place.name} loading="lazy" referrerPolicy="no-referrer"/>}<h3>{l.story}</h3>{(audio.line?.kind==='arrival'&&audio.line.text)?<p aria-live="polite">{audio.line.text}</p>:<p>{card.text.arrivalStory||card.note||l.noStory}</p>}{!!storySources?.length&&<div className="poi-sources">{storySources.map(s=><a key={s.url} href={s.url} target="_blank" rel="noreferrer">{s.label} ↗</a>)}{storyLicense&&<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>}</div>}</div>}
+    <footer className="simple-walk-footer">
+      {audio.line?.title&&<p className="simple-note">{audio.line.title}</p>}
+      <button className="simple-primary" onClick={()=>arrived&&!audio.paused&&!audio.blocked&&!audio.playing&&audio.line?audio.repeat():audio.toggle()}>{arrived?(audio.playing&&!audio.paused?l.pause:({en:'Listen to story',es:'Escuchar historia',pt:'Ouvir história'})[lang]):audio.playing&&!audio.paused?l.pause:({en:'Continue',es:'Continuar',pt:'Continuar'})[lang]}</button>
+      <button className="simple-stop" onClick={()=>{audio.stop();onEnd()}}>{({en:'Stop',es:'Detener',pt:'Parar'})[lang]}</button>
+      <details className="simple-extra"><summary>{lang==='es'?'Opciones de caminata':lang==='pt'?'Opções de caminhada':'Walking options'}</summary><div className="simple-card-actions">{!arrived&&<><button aria-pressed={follow} onClick={()=>{setFollow(!follow);if(!follow){const D=window.DeviceOrientationEvent as typeof DeviceOrientationEvent&{requestPermission?:()=>Promise<string>};void D?.requestPermission?.().catch(()=>null)}}}>{l.follow}</button>{problem&&<button onClick={()=>{started.current=false;setAttempt(v=>v+1)}}>{l.retry}</button>}<button onClick={arrive}>{l.arrive}</button></>}<button onClick={audio.repeat} disabled={!audio.line}>{l.repeat}</button><button onClick={audio.skip} disabled={!audio.line}>{({en:'Skip',es:'Saltar',pt:'Pular'})[lang]}</button></div></details>
+      {arrived&&!audio.playing&&next&&<button className="simple-secondary" onClick={()=>{audio.stop();onNext(next)}}>{l.next}</button>}
     </footer>
   </section>;
 }

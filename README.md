@@ -78,3 +78,39 @@ npm run dev
 ```
 
 The API key stays server-side. The browser calls the local `/api/tts` and `/api/guide` endpoints instead of receiving the key.
+
+## Simple UI v0.17.0 — 2026-12-16
+
+This release is isolated on `simple-ui-v0.17.0`. It is based on the verified
+v0.16.8 release (`0bc8ffad0b94b86c4b7bd6f74e8df20d0bf5e25a`). The
+GitHub backup commit **41279d1b897e80b6a62608391d0e7769c4a21b36** has
+the same source tree. The full local snapshot folder is
+`smart-travel-ai-BACKUP-v0.16.8-before-simple-ui-2026-12-16`
+(local backup commit `fa763a37b67252faa66af9c0d6703e90abc842c0`).
+
+### Roll back
+
+1. **Git:** run `git checkout main` (or `master` for a repository using
+   that default), or `git checkout 41279d1b897e80b6a62608391d0e7769c4a21b36`.
+   The backup has exactly the pre-upgrade v0.16.8 source. Build/deploy from that
+   commit if a previous release must be restored.
+2. **No Git:** keep the backup archive untouched. Remove only the new working
+   folder, extract the backup archive to a clean folder and redeploy that version.
+   With this Git project, a full backup folder was created instead of a ZIP.
+3. **Cloudflare:** Workers & Pages → your app → Deployments. Select the previous
+   successful v0.16.8 deployment and redeploy/roll back to it. Do not delete the
+   previous deployment. Confirm the application loads and the About version
+   is correct. If required, reload the app to activate its service worker.
+
+### Design notes
+
+- Today defaults to List; Map uses the same itinerary with the adjustable sheet.
+- Native walking routes use the existing GuidedWalk component directly from GO.
+- General POI records do not contain price fields; prices are shown only for
+  actual private itinerary records. Unknown prices are not invented.
+- English and Spanish are the existing global languages. Portuguese remains
+  available for private itinerary cards and walking through More → Language.
+- Real landmark photos use the existing landmark-photo hook where available.
+- GPS, routing, automatic nearby narration, datasets, translations, route cache
+  algorithms and itinerary persistence implementation remain unchanged.
+- See `UI-v0.17.0-CHANGED-FILES.txt` and `UI-v0.17.0-TESTS.md`.
