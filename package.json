@@ -8,7 +8,7 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "data:refresh": "node scripts/refresh-venice.mjs",
-    "prebuild": "npm run data:refresh"
+    "prebuild": "node scripts/refresh-venice.mjs --build"
   },
   "dependencies": {
     "@vitejs/plugin-react": "latest",
