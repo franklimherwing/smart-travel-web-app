@@ -331,3 +331,22 @@ body.simple-dark{--soft:#111827;background:#111827}
 
 .radius-sheet .nearby-player{position:static!important;transform:none!important;width:100%!important;margin:8px 0;padding:10px;background:#fff!important;color:#111111!important;border:1px solid #E5E7EB;border-radius:16px;box-shadow:none}
 .radius-sheet .nearby-player button{background:#fff!important;color:#111111!important;border:1px solid #E5E7EB!important;min-height:44px}
+
+/* v0.20.2 — keep the approved shell; add only walking and child controls. */
+.gps-marker-glyph--dot{width:32px!important;height:32px!important;background:#007AFF!important;border:4px solid #fff!important;box-shadow:0 0 0 1px rgba(0,122,255,.18),0 0 0 10px rgba(0,122,255,.12)!important}
+.gps-marker-glyph--explorer{width:44px;height:44px;border:3px solid #fff;background:#fff;box-shadow:0 2px 8px #0002}
+.gps-marker-glyph--explorer svg{width:100%;height:100%}
+.radius-kids{position:absolute;z-index:950;right:72px;bottom:16px;width:48px;height:48px;border-radius:999px;border:1px solid #E5E7EB;background:white;box-shadow:0 4px 20px #00000014;display:grid;place-items:center;padding:5px}
+.radius-kids span,.radius-kids svg{display:block;width:36px;height:36px}
+.radius-kids[aria-pressed=true]{border:2px solid #0F766E;box-shadow:0 0 0 3px #0f766e22}
+@media(max-width:360px){.radius-kids{right:auto;left:16px}}
+.radius-walk-resume{position:absolute;left:16px;right:16px;bottom:calc(var(--bottom) + 78px);z-index:950;min-height:48px;display:flex;align-items:center;gap:8px;justify-content:center;border:1px solid #E5E7EB;border-radius:999px;background:white;color:#0F766E;box-shadow:0 4px 20px #00000014;padding:8px 14px;font-weight:650}
+.radius-walk-resume span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.simple-walk.walk-hidden{visibility:hidden;pointer-events:none}
+.walk-window-actions{display:flex;gap:8px;width:100%}
+.walk-window-actions button{flex:1;min-height:48px;margin:0}
+.walk-close-confirm{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:12px;box-shadow:var(--shadow)}
+.walk-close-confirm p{font-size:15px;margin:0 0 8px}
+.kid-mission{background:#F3F4F6;border-radius:16px;padding:14px;color:#111111;margin:8px 0}
+.kid-mission h3{margin:0 0 6px;font-size:16px}
+.kid-mission summary{cursor:pointer;min-height:48px;display:flex;align-items:center;font-weight:650;color:#0F766E}

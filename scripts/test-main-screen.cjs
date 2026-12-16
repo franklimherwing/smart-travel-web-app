@@ -1,5 +1,5 @@
 const {chromium}=require('playwright');const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');
-const output=process.env.SCREENSHOT_DIR||'screenshots-v0201';fs.mkdirSync(output,{recursive:true});
+const output=process.env.SCREENSHOT_DIR||'screenshots-v0202';fs.mkdirSync(output,{recursive:true});
 (async()=>{
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--enable-unsafe-swiftshader']});
 const context=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,geolocation:{latitude:45.438,longitude:12.3359,accuracy:10},permissions:['geolocation'],serviceWorkers:'block'});
@@ -16,9 +16,9 @@ const check=(name,ok)=>{console.log(ok?'PASS':'FAIL',name);assert(ok,name)};
 await page.goto(base,{waitUntil:'domcontentloaded'});await page.locator('.gps-marker-glyph--dot').waitFor();await page.waitForTimeout(1000);
 check('Home map, no sheets',await page.locator('.radius-sheet,.poi-sheet').count()===0);
 check('GPS dot',await page.locator('.gps-marker-glyph--dot').count()===1);
-check('Street-level default',await page.locator('.travel-map').getAttribute('data-map-zoom')==='17');
+check('Street-level default',await page.locator('.travel-map').getAttribute('data-map-zoom')==='15');
 check('Title exact',await page.getByRole('heading',{name:'Smart Travel AI',exact:true}).isVisible());
-check('Byline exact',await page.getByText('by Franklim D Herwing · v0.20.1',{exact:true}).isVisible());
+check('Byline exact',await page.getByText('by Franklim D Herwing · v0.20.2',{exact:true}).isVisible());
 const geom=await page.evaluate(()=>{const h=document.querySelector('.radius-header').getBoundingClientRect(),pill=document.querySelector('.radius-city-pill').getBoundingClientRect(),map=document.querySelector('.travel-map').getBoundingClientRect(),labels=[...document.querySelectorAll('.radius-pin-label')].map(e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,text:e.textContent}});return {h:{x:h.x,h:h.height,right:h.right,bottom:h.bottom},pill:{y:pill.y,x:pill.x,right:pill.right},map:map.height,labels,width:innerWidth,height:innerHeight,overflow:document.documentElement.scrollWidth>innerWidth,tiles:[...document.querySelectorAll('.leaflet-tile')].filter(e=>e.complete&&e.naturalWidth>0).length}});
 console.log('GEOMETRY',JSON.stringify(geom));
 check('Header contained max 56px',geom.h.x>=12&&geom.h.right<=378&&geom.h.h<=56);
@@ -28,10 +28,15 @@ check('Labels <=12, all within screen',geom.labels.length>0&&geom.labels.length<
 check('No map camera/zoom buttons',await page.getByRole('button',{name:/AI Camera|Zoom in|Zoom out/}).count()===0);
 check('Tabs exact',await page.locator('.simple-tabs button').allTextContents().then(x=>x.join('|')==='Home|My itinerary|Near Me|More'));
 await shot('01-main-screen');
+check('Blue location marker',await page.locator('.gps-marker-glyph--dot').count()===1);
+await page.getByRole('button',{name:'Kids Mode',exact:true}).click();
+check('Kids Mode replaces marker',await page.locator('.gps-marker-glyph--explorer').count()===1);await shot('01b-kids-mode');
+await page.getByRole('button',{name:'Kids Mode',exact:true}).click();
+check('Normal blue marker restored',await page.locator('.gps-marker-glyph--dot').count()===1);
 await page.getByRole('button',{name:'Tour',exact:true}).click();
 check('Tour choices',await page.getByRole('button',{name:'30 minutes',exact:true}).isVisible()&&await page.getByRole('button',{name:'1 hour',exact:true}).isVisible()&&await page.getByRole('button',{name:'Build my tour',exact:true}).isVisible());await shot('02-tour-menu');
 await page.getByRole('button',{name:'Build my tour',exact:true}).click();check('Build my tour selection list',await page.getByRole('checkbox').count()>5);await page.getByRole('button',{name:'Close',exact:true}).click();
-await page.locator('.travel-map').press('-');await page.waitForFunction(()=>Number(document.querySelector('.travel-map').dataset.mapZoom)<17);await page.getByRole('button',{name:'Recenter on me',exact:true}).click();check('Recenter restores street zoom',await page.locator('.travel-map').getAttribute('data-map-zoom')==='17');
+await page.locator('.travel-map').press('-');await page.waitForFunction(()=>Number(document.querySelector('.travel-map').dataset.mapZoom)<15);await page.getByRole('button',{name:'Recenter on me',exact:true}).click();check('Recenter restores street zoom',await page.locator('.travel-map').getAttribute('data-map-zoom')==='15');
 await page.getByRole('button',{name:'Near Me',exact:true}).click();await page.locator('.radius-place-row').first().waitFor();check('Near Me radius list',await page.getByRole('region',{name:'Near Me'}).isVisible());await page.waitForTimeout(500);await shot('03-near-me');
 await page.getByRole('button',{name:'Close',exact:true}).click();await page.getByRole('button',{name:'My itinerary',exact:true}).click();check('Itinerary rows',await page.locator('.radius-place-row').count()>0);await page.getByRole('button',{name:'Close',exact:true}).click();
 await page.getByRole('button',{name:'More',exact:true}).click();check('More Camera retained',await page.getByRole('button',{name:'AI Camera'}).isVisible());await page.getByRole('button',{name:'Home',exact:true}).click();
@@ -39,9 +44,16 @@ await page.locator('.radius-pin-label').filter({hasText:'Rialto Bridge'}).first(
 await page.getByRole('button',{name:'GO',exact:true}).click();await page.locator('.simple-walk').waitFor();check('In-app walking screen',page.url()===base);await page.waitForTimeout(3500);
 console.log('WALK STATUS',await page.locator('.simple-walk').innerText());
 await shot('05-walking');
+await page.getByRole('button',{name:'Minimize',exact:true}).click();
+check('Minimized walk still mounted',await page.locator('.simple-walk.walk-hidden').count()===1);await shot('06-minimized');
+await page.getByRole('button',{name:/Resume walk/}).click();
+check('Same walk visible again',await page.locator('.simple-walk').isVisible());
+await page.getByRole('button',{name:'Close',exact:true}).click();
+check('Close requires confirmation',await page.getByRole('alertdialog').isVisible());await shot('07-confirm-close');
+await page.getByRole('button',{name:'Keep walking',exact:true}).click();
 await page.locator('.simple-walk .simple-extra summary').click();await page.getByRole('button',{name:'I’m here'}).click();await page.getByText('You arrived',{exact:true}).waitFor();check('Arrival state',await page.locator('.simple-arrival-check').count()>0);
-await page.locator('.simple-stop').click();await page.getByRole('button',{name:'My itinerary',exact:true}).click();check('Completion saved',await page.locator('.radius-place-row.complete').count()>0);await page.getByRole('button',{name:'Home',exact:true}).click();
-await page.getByRole('button',{name:'Español',exact:true}).click();check('Spanish tabs and street zoom',await page.locator('.travel-map').getAttribute('data-map-zoom')==='17'&&await page.getByRole('button',{name:'Inicio',exact:true}).isVisible()&&await page.getByRole('button',{name:'Mi itinerario',exact:true}).isVisible());await page.getByRole('button',{name:'Tour',exact:true}).click();check('Spanish Tour',await page.getByRole('button',{name:'30 minutos',exact:true}).isVisible()&&await page.getByRole('button',{name:'1 hora',exact:true}).isVisible()&&await page.getByRole('button',{name:'Crear mi tour',exact:true}).isVisible());await page.getByRole('button',{name:'Cerrar',exact:true}).click();
+await page.locator('.simple-stop').click();await page.getByRole('button',{name:'End tour',exact:true}).click();await page.getByRole('button',{name:'My itinerary',exact:true}).click();check('Completion saved',await page.locator('.radius-place-row.complete').count()>0);await page.getByRole('button',{name:'Home',exact:true}).click();
+await page.getByRole('button',{name:'Español',exact:true}).click();check('Spanish tabs and street zoom',await page.locator('.travel-map').getAttribute('data-map-zoom')==='15'&&await page.getByRole('button',{name:'Inicio',exact:true}).isVisible()&&await page.getByRole('button',{name:'Mi itinerario',exact:true}).isVisible());await page.getByRole('button',{name:'Tour',exact:true}).click();check('Spanish Tour',await page.getByRole('button',{name:'30 minutos',exact:true}).isVisible()&&await page.getByRole('button',{name:'1 hora',exact:true}).isVisible()&&await page.getByRole('button',{name:'Crear mi tour',exact:true}).isVisible());await page.getByRole('button',{name:'Cerrar',exact:true}).click();
 if(mock){await page.getByRole('button',{name:'English',exact:true}).click();await page.getByRole('button',{name:'Tour',exact:true}).click();await page.getByRole('button',{name:'30 minutes',exact:true}).click();await page.getByRole('button',{name:'GO',exact:true}).waitFor({timeout:40000});check('Budgeted route fixture plan',await page.getByRole('button',{name:'GO',exact:true}).isEnabled());console.log('PLAN FIXTURE',await page.locator('.radius-sheet').innerText());await page.getByRole('button',{name:'Close',exact:true}).click()}
 check('No runtime JS errors',errors.length===0);await browser.close();
 })().catch(err=>{console.error(err);process.exit(1)});

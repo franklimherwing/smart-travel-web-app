@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react';
 import { Marker } from 'react-leaflet';
 import L from 'leaflet';
+import { EXPLORER_GLYPH } from './ExplorerGlyph';
 
-export type MarkerStyle = 'dot' | 'male' | 'female';
+export type MarkerStyle = 'dot' | 'male' | 'female' | 'explorer';
 export const markerOptions:MarkerStyle[]=['dot','male','female'];
 export const markerLabel=(style:MarkerStyle,es:boolean)=>es
-  ? {dot:'Punto verde azulado',male:'Explorador con mochila',female:'Exploradora con mochila'}[style]
-  : {dot:'Teal dot',male:'Male backpacker',female:'Female backpacker'}[style];
+  ? {dot:'Punto azul',explorer:'Exploradora infantil',male:'Explorador con mochila',female:'Exploradora con mochila'}[style]
+  : {dot:'Blue dot',explorer:'Kids explorer',male:'Male backpacker',female:'Female backpacker'}[style];
 
 export function paintLocationGlyph(g:Element,style:MarkerStyle){
   g.className='gps-marker-glyph gps-marker-glyph--'+style;
+    if(style==='explorer'){g.innerHTML=EXPLORER_GLYPH;return;}
     g.textContent=style==='dot'?'':style==='male'?'🚶‍♂️':'🚶‍♀️';
     if(style!=='dot'){const pack=document.createElement('span');pack.className='gps-marker-pack';pack.textContent='🎒';g.append(pack);}
 }

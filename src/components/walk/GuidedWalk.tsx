@@ -24,14 +24,14 @@ function instruction(t:Turn,lang:Lang){
   return road?`${base} ${{en:'onto',es:'hacia',pt:'na'}[lang]} ${road}`:base;
 }
 const fix=(p:UserPosition):Coord=>({latitude:p.lat,longitude:p.lng});
-export function GuidedWalk({card,next,position,denied,lang,tripId,landmarks,markerStyle,storySources,storyLicense,storyLanguage,onEnd,onArrive,onNext}:{
+export function GuidedWalk({card,next,position,denied,lang,tripId,landmarks,markerStyle,storySources,storyLicense,storyLanguage,initialRoute,minimized=false,onMinimize,onEnd,onArrive,onNext}:{
   card:DayCard;next:DayCard|null;position:UserPosition|null;denied:boolean;lang:Lang;tripId:string;landmarks:POI[];markerStyle:MarkerStyle;storySources?:POISource[];storyLicense?:boolean;storyLanguage?:Lang;
-  onEnd:()=>void;onArrive:(id:string)=>void;onNext:(card:DayCard)=>void;
+  initialRoute?:WalkRoute;minimized?:boolean;onMinimize?:()=>void;onEnd:()=>void;onArrive:(id:string)=>void;onNext:(card:DayCard)=>void;
 }){
   const appleLabel={en:'Apple Maps',es:'Mapas de Apple',pt:'Mapas da Apple'}[lang];
   const l=word[lang],audio=useWalkAudio(lang,card.place.name),goal=card.place.coordinates;
-  const [route,setRoute]=useState<WalkRoute|null>(()=>position&&goal?localRoute(`${tripId}:${card.id}`,fix(position),goal):null),[problem,setProblem]=useState(false),[loading,setLoading]=useState(false);
-  const [arrived,setArrived]=useState(false),[minimized,setMinimized]=useState(false),[follow,setFollow]=useState(true),[heading,setHeading]=useState(0),[attempt,setAttempt]=useState(0);
+  const [route,setRoute]=useState<WalkRoute|null>(()=>initialRoute??(position&&goal?localRoute(`${tripId}:${card.id}`,fix(position),goal):null)),[problem,setProblem]=useState(false),[loading,setLoading]=useState(false);
+  const [arrived,setArrived]=useState(false),[confirmClose,setConfirmClose]=useState(false),[follow,setFollow]=useState(true),[heading,setHeading]=useState(0),[attempt,setAttempt]=useState(0);
   const activeRequest=useRef<AbortController|null>(null),started=useRef(false),arrivalRef=useRef(false),lastFact=useRef(Date.now()),factIndex=useRef(0),spoken=useRef(new Set<string>()),offAt=useRef(0),lastReroute=useRef(0),progress=useRef(0);
   const heard=useRef(new Set<string>()),intro=useRef(false);
   const exact=position&&position.accuracy<=60&&Date.now()-position.timestamp<25_000?position:null;
@@ -57,7 +57,7 @@ export function GuidedWalk({card,next,position,denied,lang,tripId,landmarks,mark
   useEffect(()=>{
     if(!exact||!goal||started.current||arrivalRef.current)return;
     started.current=true;
-    if(!route&&distanceMeters(exact,goal)>60)void load(exact);
+    if(distanceMeters(exact,goal)>60&&(!route||snapToRoute(route,fix(exact)).off>85)){setRoute(null);void load(exact);}
   },[exact,goal,attempt]);
   useEffect(()=>()=>activeRequest.current?.abort(),[]);
   useEffect(()=>{
@@ -135,14 +135,15 @@ export function GuidedWalk({card,next,position,denied,lang,tripId,landmarks,mark
   const activeLabel=audio.line?.kind==='turn'?l.turn:audio.line?.kind==='journey'?l.journey:audio.line?l.story:l.journey;
   const playIcon=audio.paused||audio.blocked?'play':'pause';
   const playLabel=playIcon==='play'?l.play:l.pause;
-  return <section className="guided-walk simple-walk" role="region" aria-label={lang==='es'?'Caminata guiada':lang==='pt'?'Caminhada guiada':'Guided walk'}>
+  return <section className={"guided-walk simple-walk"+(minimized?" walk-hidden":"")} aria-hidden={minimized||undefined} role="region" aria-label={lang==='es'?'Caminata guiada':lang==='pt'?'Caminhada guiada':'Guided walk'}>
     <header className="walk-header"><div className="simple-walk-pill">{arrived&&<span className="simple-arrival-check">✓</span>}<h2>{card.place.name}</h2>{!arrived&&goalDistance!==null&&<span> · {min??Math.max(1,Math.round(goalDistance/80))} min · {(goalDistance/1000).toFixed(1)} km</span>}</div></header>
     {!arrived&&<><Suspense fallback={<p role="status">{l.routing}</p>}><WalkMap position={position?fix(position):null} goal={goal} route={route} bearing={heading} follow={follow} markerStyle={markerStyle}/></Suspense><div className="simple-walk-message" role="status">{turn?instruction(turn,lang):denied?l.permission:problem?l.noroute:loading?l.routing:!exact?l.waiting:l.ready}{distance!==null&&<strong> · {Math.round(distance)} m</strong>}</div></>}
     {arrived&&<div className="walk-story"><p role="status" className="simple-arrival"><span className="simple-arrival-check">✓</span> {l.arrived}</p>{card.photo&&<img src={card.photo} alt={card.place.name} loading="lazy" referrerPolicy="no-referrer"/>}<h3>{l.story}</h3>{(audio.line?.kind==='arrival'&&audio.line.text)?<p aria-live="polite">{audio.line.text}</p>:<p>{card.text.arrivalStory||card.note||l.noStory}</p>}{!!storySources?.length&&<div className="poi-sources">{storySources.map(s=><a key={s.url} href={s.url} target="_blank" rel="noreferrer">{s.label} ↗</a>)}{storyLicense&&<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>}</div>}</div>}
     <footer className="simple-walk-footer">
       {audio.line?.title&&<p className="simple-note">{audio.line.title}</p>}
       <button className="simple-primary" onClick={()=>arrived&&!audio.paused&&!audio.blocked&&!audio.playing&&audio.line?audio.repeat():audio.toggle()}>{arrived?(audio.playing&&!audio.paused?l.pause:({en:'Listen to story',es:'Escuchar historia',pt:'Ouvir história'})[lang]):audio.playing&&!audio.paused?l.pause:({en:'Continue',es:'Continuar',pt:'Continuar'})[lang]}</button>
-      <button className="simple-stop" onClick={()=>{audio.stop();onEnd()}}>{({en:'Stop',es:'Detener',pt:'Parar'})[lang]}</button>
+      <div className="walk-window-actions">{onMinimize&&<button className="simple-secondary" onClick={onMinimize}>{({en:'Minimize',es:'Minimizar',pt:'Minimizar'})[lang]}</button>}<button className="simple-secondary simple-stop" onClick={()=>setConfirmClose(true)}>{({en:'Close',es:'Cerrar',pt:'Fechar'})[lang]}</button></div>
+      {confirmClose&&<div className="walk-close-confirm" role="alertdialog" aria-label={({en:'End walking tour?',es:'¿Terminar el recorrido?',pt:'Encerrar o passeio?'})[lang]}><p>{({en:'End this walking tour? Completed stops will be saved.',es:'¿Terminar este recorrido? Las paradas completadas se guardarán.',pt:'Encerrar este passeio? As paradas concluídas serão salvas.'})[lang]}</p><div className="walk-window-actions"><button className="simple-secondary" onClick={()=>setConfirmClose(false)}>{({en:'Keep walking',es:'Seguir caminando',pt:'Continuar caminhando'})[lang]}</button><button className="simple-secondary" onClick={()=>{audio.stop();onEnd()}}>{({en:'End tour',es:'Terminar tour',pt:'Encerrar passeio'})[lang]}</button></div></div>}
       <details className="simple-extra"><summary>{lang==='es'?'Opciones de caminata':lang==='pt'?'Opções de caminhada':'Walking options'}</summary><div className="simple-card-actions">{!arrived&&<><button aria-pressed={follow} onClick={()=>{setFollow(!follow);if(!follow){const D=window.DeviceOrientationEvent as typeof DeviceOrientationEvent&{requestPermission?:()=>Promise<string>};void D?.requestPermission?.().catch(()=>null)}}}>{l.follow}</button>{problem&&<button onClick={()=>{started.current=false;setAttempt(v=>v+1)}}>{l.retry}</button>}<button onClick={arrive}>{l.arrive}</button></>}<button onClick={audio.repeat} disabled={!audio.line}>{l.repeat}</button><button onClick={audio.skip} disabled={!audio.line}>{({en:'Skip',es:'Saltar',pt:'Pular'})[lang]}</button></div></details>
       {arrived&&!audio.playing&&next&&<button className="simple-secondary" onClick={()=>{audio.stop();onNext(next)}}>{l.next}</button>}
     </footer>

@@ -7,7 +7,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
  const {STREET_ZOOM,streetFocus}=require(path.join(dir,'viewport.cjs'));
  const {RADIUS_METRES}=require(path.join(dir,'radius.cjs'));
  const {tableMetrics,ROUTE_FALLBACK_LIMIT}=require(path.join(dir,'metrics.cjs'));
- assert.equal(STREET_ZOOM,17);assert.equal(RADIUS_METRES,4828.032);
+ assert.equal(STREET_ZOOM,15);assert.equal(RADIUS_METRES,4828.032);
  let state={key:null,gps:false};
  function decide(key,gps,expected){const next=streetFocus(state,key,gps);assert.equal(next.focus,expected);state=next.state}
  decide(0,false,true); // first load without a location

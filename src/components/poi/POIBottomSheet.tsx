@@ -89,6 +89,8 @@ export function POIBottomSheet({
   const displayFacts = language==='pt'?poi.factsPt??poi.facts:language === 'es' ? (poi.factsEs?.length ? poi.factsEs : poi.facts) : poi.facts;
   const displayShort = kidMode ? rawShort.split(/(?<=[.!?])\s+/)[0] : rawShort;
   const displayLong = kidMode ? rawLong.split(/(?<=[.!?])\s+/).slice(0,2).join(' ') : rawLong;
+  const mission=language==='es'?'Encuentra un detalle de esta guía. ¿Puedes describirlo?':language==='pt'?'Encontre um detalhe deste guia. Você consegue descrevê-lo?':'Find a detail from this guide. Can you describe it?';
+  const kidNarration=displayShort+' '+displayLong+' '+mission;
   const from=position??origin;
   const distance = from ? distanceMeters(from.lat, from.lng, poi.lat, poi.lng) : null;
   const walkMinutes = distance !== null && distance < 50000 ? Math.max(1, Math.round(distance / 80)) : null;
@@ -113,13 +115,13 @@ export function POIBottomSheet({
   useEffect(() => {
     if (!speaking) return;
     const progress = getNarrationProgress();
-    const text = poi.story?.[language as 'en'|'es'|'pt']??buildNarration(poi, language);
+    const text = kidMode?kidNarration:(poi.story?.[language as 'en'|'es'|'pt']??buildNarration(poi, language));
     speakInstantNarration(text, () => setSpeaking(false), speechLang, progress);
   }, [language]);
 
   useEffect(() => {
     if (!speaking || tourActive) return;
-    const text = poi.story?.[language as 'en'|'es'|'pt']??buildNarration(poi, language);
+    const text = kidMode?kidNarration:(poi.story?.[language as 'en'|'es'|'pt']??buildNarration(poi, language));
     speakInstantNarration(text, () => setSpeaking(false), speechLang);
   }, [poi.id]);
 
@@ -131,7 +133,7 @@ export function POIBottomSheet({
       return;
     }
 
-    const text = poi.story?.[language as 'en'|'es'|'pt']??buildNarration(poi, language);
+    const text = kidMode?kidNarration:(poi.story?.[language as 'en'|'es'|'pt']??buildNarration(poi, language));
     if (!('speechSynthesis' in window)) { setNotice(language==='es'?'Audio no disponible en este navegador.':'Audio is unavailable in this browser.'); return; }
     setNotice('');
     setSpeechError(false);
@@ -160,7 +162,7 @@ export function POIBottomSheet({
       {!!displayFacts.length&&<div className="simple-card-facts"><h3>{poi.placeKind==='coffee'||poi.placeKind==='gelato'?(language==='es'?'BEBERÁS / PROBARÁS':'YOU WILL DRINK / TASTE'):categoryOf(poi)==='food'?(language==='es'?'COMERÁS':'YOU WILL EAT'):(language==='es'?'VERÁS':'YOU WILL SEE')}</h3><ul>{displayFacts.slice(0,5).map((fact,i)=><li key={i}>{fact}</li>)}</ul></div>}
       {(!poi.story||spanishMissing||shortWiki)&&<p className="poi-description">{displayShort}{shortWiki&&<> · <a href={poi.wikiResearch!.article} target="_blank" rel="noreferrer">Wikipedia</a></>} {spanishMissing&&<small className="english-only-badge">{t(language,'englishOnly')}</small>}</p>}
       {(poi.localTip||poi.localTipEs)&&<aside className="map-local-tip"><strong>{language==='es'?'Consejo local':'Local tip'}</strong><p>{language==='es'?poi.localTipEs??poi.localTip:poi.localTip}</p></aside>}
-      <p className="poi-story">{displayLong}</p>
+      <p className="poi-story">{displayLong}</p>{kidMode&&<div className="kid-mission"><h3>{language==='es'?'Misión de exploración':language==='pt'?'Missão de exploração':'Explorer mission'}</h3><p>{mission}</p>{displayFacts[0]&&<details><summary>{language==='es'?'Pregunta: ¿qué detalle hace especial este lugar?':language==='pt'?'Pergunta: qual detalhe torna este lugar especial?':'Trivia: what makes this place special?'}</summary><p>{displayFacts[0]}</p></details>}</div>}
       <div className="simple-card-actions">{onCamera&&<button onClick={onCamera}><TravelIcon name="camera"/>{language==='es'?'Cámara':'Camera'}</button>}<button onClick={()=>setExpanded(v=>!v)}>{expanded?(language==='es'?'Menos':'Less'):(language==='es'?'Historia completa':'Full story')}</button><button onClick={onAskAI}>{language==='es'?'Preguntar IA':'Ask AI'}</button><button onClick={onToggleSaved} aria-pressed={saved} aria-label={saved?(language==='es'?'Quitar de guardados':'Remove from saved'):(language==='es'?'Guardar lugar':'Save place')}><TravelIcon name="star" solid={saved}/></button></div>
       {notice && <p className="poi-notice" role="status">{notice}</p>}
 

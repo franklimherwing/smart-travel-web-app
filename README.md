@@ -205,3 +205,14 @@ Run `node scripts/test-street-zoom.cjs`,
 The browser smoke script `scripts/test-main-screen.cjs` requires Playwright
 and a Chromium executable; actual device GPS and installed PWA should
 also be checked on an iPhone.
+
+## v0.20.2 — backup and rollback (2026-12-16)
+
+- Previous release: v0.20.1, commit `a9ccc6bf0d702148f15a98d1cb37e7af2080f91d`.
+- Backup branch: `v0.20.1-backup`; upgrade branch: `v0.20.2-kids-walking`.
+- Full project ZIP: `smart-travel-ai-backup-v0.20.1-2026-12-16.zip`; SHA-256 `88d5724523e6b572c8f30703f4815288ca312bd55831423b18fff0608b5f4eb2`. Archive integrity checked before edits.
+- Git rollback: check out the backup branch (or exact commit), then build/deploy that revision.
+- ZIP rollback: extract the untouched backup into a clean folder and redeploy; preserve the current folder separately.
+- Cloudflare rollback: Workers & Pages → smart-travel-web-app → Deployments → promote previous Worker version `a52ee6f6-0319-4a7a-b900-321db672ded0` to 100%.
+- Home/GPS zoom is 15 (two levels wider); discovery still uses exactly 3 miles. Kids Mode is optional and persistent. Minimize keeps the live walk mounted; Close asks for confirmation and retains completed stops.
+- Existing bundled Venice records are unchanged. Location is never simulated in production. Live routing requires connectivity unless a route is cached, and narration depends on installed voice/audio support.
