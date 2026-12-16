@@ -135,3 +135,40 @@ Backup: `backup-v0.19.0-before-iphone-camera-2026-12-16` at commit `bb409822e298
 - Home's 30-minute quick tour uses nearby sights/parks and a conservative straight-line estimate with approximate five-minute visits. Actual route time may differ. The existing curated routes and 260-record Venice pack are preserved.
 - AI Camera accepts a phone photo or gallery image, previews/resizes to JPEG on-device (removing original EXIF), and only uploads when Analyze is pressed. It uses the existing Cloudflare `OPENAI_API_KEY` with the image-capable GPT-4.1 mini Responses API; no new API account or key. User-initiated analysis uses internet and incurs the existing provider's usage charges. It sends a resized photo, optional question, selected city and language; no GPS coordinates. The app does not intentionally retain photos or API responses; OpenAI's own retention policy may apply. Each request is capped and uses `store:false`; an in-memory per-isolate rate limiter is best effort, not an account-level quota. For public access at scale, configure Cloudflare WAF/account rate limiting.
 - Actual camera permission, HEIC decoding, and safe-area rendering on iPhone need on-device verification.
+
+## v0.20.0 main screen (2026-12-16)
+
+**Backup before modification:** original production source at commit
+`d64884c43c3590f4c3aa26cedffe31ae8c862733`; backup branch
+`v0.19.1-backup` and new isolated branch `v0.20.0-main-screen`.
+The original source is already committed. A verified full local ZIP
+`smart-travel-ai-backup-v0.19.1-2026-12-16.zip` was made before editing
+(SHA-256 `188304cf134a7344dabf3a0722df2c47a610919302f8497558387b1f2bcf604e`).
+The GitHub connector can preserve a branch at the exact original commit; it
+does not expose a Git tag creation method. The backup branch is not a tag.
+
+Rollback:
+1. Cloudflare → Workers & Pages → smart-travel-web-app → Deployments →
+   promote version **22af8484** to 100%; reload and verify v0.19.1.
+2. Git: `git checkout d64884c43c3590f4c3aa26cedffe31ae8c862733` or
+   `git checkout v0.19.1-backup`. Build and redeploy if needed. Do not reset main.
+3. No-Git: extract the untouched ZIP in a clean folder and deploy that build.
+   Preserve browser storage to retain personal itineraries and completion.
+
+Home is the full light map, with a radius exactly 4,828.032 metres and a
+maximum of 12 collision-tested labels. Menus are opt-in. The GPS re-center
+fits the same radius. Tour estimates are calculated from the pedestrian
+routing service and include five minutes per stop. If routing fails, no
+synthetic route is displayed. Nearby can use the routing service's distance
+table; when absent, an explicitly approximate distance is shown.
+No paid service is invoked by automatic nearby narration: free device voice
+is used when no pre-recorded file exists. Existing optional, user-initiated
+AI Camera/chat still require internet and may use the owner's existing paid
+API, separate from automatic data/routing. Core and lazy walk assets are
+pre-cached for offline use, but new uncached routes and map tiles may need
+internet. Existing personal itinerary records, 60 m GPS threshold and
+localStorage keys are preserved. Completion of explore stops is now saved
+separately. Seven curated Venice features include three-language offline
+stories and source attribution. The original 260-POI Venice OSM bundle is
+unchanged; other cities' full data packs, verified Commons photo coverage,
+full PT UI and pre-recorded audio for every POI are not complete.

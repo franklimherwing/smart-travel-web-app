@@ -1,5 +1,6 @@
-export type IconName = 'home'|'camera'|'speaker'|'headphones'|'voice'|'search'|'pin'|'calendar'|'clock'|'shuffle'|'history'|'food'|'book'|'chart'|'nature'|'all'|'star'|'left'|'right'|'external'|'spark'|'close'|'more'|'pause'|'play'|'stop'|'loading'|'mic'|'info'|'like'|'moon'|'child'|'map'|'chevron'|'settings'|'download'|'language';
+export type IconName = 'locate'|'home'|'camera'|'speaker'|'headphones'|'voice'|'search'|'pin'|'calendar'|'clock'|'shuffle'|'history'|'food'|'book'|'chart'|'nature'|'all'|'star'|'left'|'right'|'external'|'spark'|'close'|'more'|'pause'|'play'|'stop'|'loading'|'mic'|'info'|'like'|'moon'|'child'|'map'|'chevron'|'settings'|'download'|'language';
 const paths:Record<IconName,string> = {
+  locate:'M12 2v3m0 14v3M2 12h3m14 0h3M19 12a7 7 0 1 1-14 0 7 7 0 0 1 14 0zM14 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0z',
   home:'M3 10l9-7 9 7v11h-6v-7H9v7H3z',
   map:'M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2z M9 3v16 M15 5v16',
   chevron:'M9 5l7 7-7 7',

@@ -11,6 +11,7 @@ export interface POI {
   id: string;
   name: string;
   nameEs?: string;
+  namePt?: string;
   category: POICategory;
   emoji: string;
   lat: number;
@@ -22,6 +23,9 @@ export interface POI {
   shortDescriptionEs?: string;
   longDescriptionEs?: string;
   factsEs?: string[];
+  shortDescriptionPt?: string;
+  longDescriptionPt?: string;
+  factsPt?: string[];
   imageUrl?: string;
   sources: POISource[];
   wikiResearch?: WikiResearch;
@@ -36,4 +40,12 @@ export interface POI {
   localTipEs?: string;
   photoCredit?: {author:string;license:string;licenseUrl:string;source:string};
   qualityScore?: number;
+  lookFor?: string[];
+  symbolsExplained?: string[];
+  guideDirection?: {en:string;es:string;pt:string};
+  youWillSee?: string[];
+  story?: {en:string;es:string;pt:string};
+  hours?: string;
+  photo?: string;
+  verifiedDate?: string;
 }

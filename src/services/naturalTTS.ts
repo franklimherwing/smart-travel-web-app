@@ -36,6 +36,7 @@ export function resumeNaturalNarration() {
 
 function chooseBrowserVoice(language:string) {
   const voices = window.speechSynthesis?.getVoices() || [];
+  if (language === 'pt') return voices.find(v=>v.localService&&/^pt([_-]|$)/i.test(v.lang))??voices.find(v=>/^pt([_-]|$)/i.test(v.lang))??null;
   if (language === 'es') {
     const spanish = voices.filter(v => /^es([_-]|$)/i.test(v.lang));
     return spanish.find(v => /Paulina/i.test(v.name))
@@ -70,7 +71,7 @@ export function speakInstantNarration(text:string,onEnd:()=>void,language=localS
   narrationActive = true;
   narrationPaused = false;
   narrationLoading = true;
-  utterance.lang = language === 'es' ? 'es-MX' : 'en-US';
+  utterance.lang = language === 'pt' ? 'pt-PT' : language === 'es' ? 'es-MX' : 'en-US';
   const profile=localStorage.getItem('smarttravel-voice');
   utterance.rate = rate ?? (language === 'es' ? 0.9 : profile==='warm' ? 0.94 : profile==='bright' ? 1.12 : 1.04);
   utterance.pitch = language === 'es' ? 1 : profile==='warm' ? 0.92 : profile==='bright' ? 1.1 : 1;

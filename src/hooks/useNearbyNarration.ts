@@ -29,14 +29,8 @@ function closestUnheard(places: POI[], position: UserPosition, heard: Set<string
 
 function prepare(story: NearbyStory) {
   const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 30_000);
-  const recording = fetch('/api/tts', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text: story.text, language: story.language, voice: localStorage.getItem('smarttravel-voice') || 'natural' }),
-    signal: controller.signal,
-  }).then(response => response.ok && response.headers.get('Content-Type')?.startsWith('audio/')
-    ? response.blob() : null).catch(() => null).finally(() => window.clearTimeout(timeout));
+  // Free local speech when no licensed offline audio clip is available.
+  const recording:Promise<Blob|null>=Promise.resolve(null);
   return { story, controller, recording };
 }
 
@@ -48,7 +42,7 @@ export function useNearbyNarration(
   const cancel = useRef<(() => void) | undefined>(undefined);
   const heard = useRef(new Set<string>());
   const [current, setCurrent] = useState<POI | null>(null);
-  const photo = useLandmarkPhoto(current);
+  const photo = current?.imageUrl;
   const queued = useRef<ReturnType<typeof prepare> | null>(null);
   const latest = useRef({ places, position, language, blocked });
   const continueTour = useRef<() => void>(() => {});

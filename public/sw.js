@@ -1,11 +1,12 @@
-const CACHE = 'smart-travel-v0.19.1';
+const CACHE = 'smart-travel-v0.20.0';
 const CORE = ['/', '/index.html', '/manifest.webmanifest'];
 async function prepare(){
  const cache=await caches.open(CACHE);
  const response=await fetch('/index.html',{cache:'reload'});
  if(!response.ok)throw new Error('App unavailable');
  const html=await response.clone().text();
- const assets=[...html.matchAll(/(?:src|href)=["']([^"']+)["']/g)].map(m=>new URL(m[1],self.location.origin)).filter(u=>u.origin===self.location.origin&&u.pathname.startsWith('/assets/')).map(u=>u.href);
+ let assets=[...html.matchAll(/(?:src|href)=["']([^"']+)["']/g)].map(m=>new URL(m[1],self.location.origin)).filter(u=>u.origin===self.location.origin&&u.pathname.startsWith('/assets/')).map(u=>u.href);
+ try{const r=await fetch('/precache-v0200.json',{cache:'reload'});if(r.ok){const list=await r.json();assets=[...assets,...(list.assets??[]).filter(p=>typeof p==='string'&&p.startsWith('/assets/')&&!p.includes('..'))]}}catch{}
  if(!assets.some(a=>a.endsWith('.js')))throw new Error('App bundle missing');
  await cache.addAll([...new Set([...CORE.filter(p=>p!='/index.html'&&p!='/'),...assets])]);
  await cache.put('/index.html',response);

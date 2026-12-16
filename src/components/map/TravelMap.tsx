@@ -1,25 +1,82 @@
 import { LocationMarker, type MarkerStyle } from './LocationMarker';
 import { destinations, type Destination as Demo } from '../../data/destinations';
-import { Circle,MapContainer,Marker,Polyline,TileLayer,Tooltip,useMap,useMapEvents } from 'react-leaflet';
+import { Circle,MapContainer,Marker,TileLayer,useMap,useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
 import { useEffect,useMemo,useRef,useState } from 'react';
 import type { UserPosition } from '../../hooks/useGeolocation';
 import type { POI } from '../../types/poi';
 import { nearestPlaces,pinKind } from '../../data/mapFirst';
-import { TravelIcon } from '../TravelIcon';
 import { distanceKm } from '../../utils/tour';
+import { TravelIcon } from '../TravelIcon';
+import { RADIUS_METRES, insideRadius } from '../../utils/mainScreen';
 const centers=Object.fromEntries(destinations.map(({id,lat,lng})=>[id,{lat,lng}]));
-const ll=(p:{lat:number;lng:number}):[number,number]=>[p.lat,p.lng];
-const shapes:Record<string,string>={sight:'M3 8l9-5 9 5M4 20h16M6 9v8m6-8v8m6-8v8',food:'M5 3v8m3-8v8m3-8v8M8 11v10M19 3c-3 3-3 8 0 9v9',coffee:'M4 5h12v8a6 6 0 0 1-12 0zM16 7h3a3 3 0 0 1 0 6h-3M3 21h16',gelato:'M6 10l6 11 6-11M6 10a6 6 0 1 1 12 0z',park:'M12 3l-6 10h4l-3 5h10l-3-5h4zM12 18v4',market:'M3 9l2-5h14l2 5M3 9v4h18V9M5 13v8h14v-8',toilet:'M8 5a2 2 0 1 0 0-4 2 2 0 0 0 0 4M8 8v14m-4-9 4-5 4 5M17 5a2 2 0 1 0 0-4 2 2 0 0 0 0 4M17 8l-4 10h8zM17 18v4',water:'M12 3c-3 5-7 9-7 13a7 7 0 1 0 14 0c0-4-4-8-7-13z'};
-function makeIcon(p:POI,n?:number,selected=false){const html=document.createElement('span');html.className='map-pin-body';if(n){html.textContent=String(n)}else{const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',shapes[pinKind(p)]??shapes.sight);svg.append(path);html.append(svg)}return L.divIcon({className:'map-first-pin '+(n?'numbered':'nearby-pin')+(selected?' selected':''),html,iconSize:[48,48],iconAnchor:[24,24]})}
-function ClusterPins({places,tour,next,selected,origin,onSelect,es}:{places:POI[];tour:POI[];next?:POI;selected:POI|null;origin:{lat:number;lng:number};onSelect:(p:POI)=>void;es:boolean}){
- const map=useMap();const [revision,setRevision]=useState(0);useMapEvents({moveend:()=>setRevision(v=>v+1),zoomend:()=>setRevision(v=>v+1)});
- const markers=useMemo(()=>{const zoom=map.getZoom(),bounds=map.getBounds().pad(.1),ids=new Set(tour.map(p=>p.id));const near=nearestPlaces(places,origin).filter(p=>!ids.has(p.id)&&bounds.contains(ll(p))).slice(0,Math.max(0,50-tour.length));const groups=new Map<string,POI[]>();for(const p of near){const point=map.project(ll(p),zoom);const size=zoom<15?80:zoom<17?55:36;const key=zoom>=17?p.id:Math.floor(point.x/size)+':'+Math.floor(point.y/size);groups.set(key,[...(groups.get(key)??[]),p])}return [...groups.entries()]},[map,revision,places,tour,origin]);
- return <>{tour.slice(0,50).map((p,i)=><Marker key={p.id} position={ll(p)} icon={makeIcon(p,i+1,p.id===selected?.id||p.id===next?.id)} title={es?p.nameEs??p.name:p.name} alt={p.name} zIndexOffset={800} eventHandlers={{click:()=>onSelect(p)}}><Tooltip direction="top" className="map-place-title" permanent={p.id===(selected?.id??next?.id)||map.getZoom()>=16&&tour.length<=8}>{es?p.nameEs??p.name:p.name}</Tooltip></Marker>)}{markers.map(([key,g],i)=>{const p=g[0];return g.length===1?<Marker key={key} position={ll(p)} icon={makeIcon(p,undefined,p.id===selected?.id)} title={es?p.nameEs??p.name:p.name} alt={p.name} eventHandlers={{click:()=>onSelect(p)}}><Tooltip direction="top" className="map-place-title" permanent={p.id===selected?.id||(map.getZoom()>=17&&i<4)}>{es?p.nameEs??p.name:p.name}</Tooltip></Marker>:<Marker key={key} position={ll(p)} title={`${g.length} ${es?'lugares':'places'}`} icon={L.divIcon({className:'map-first-pin map-cluster',html:`<span class="map-pin-body">${g.length}</span>`,iconSize:[48,48],iconAnchor:[24,24]})} eventHandlers={{click:()=>map.fitBounds(L.latLngBounds(g.map(ll)),{padding:[50,50],maxZoom:Math.min(18,map.getZoom()+2)})}}/>})}</>;
+type LatLng={lat:number;lng:number};
+const ll=(p:LatLng):[number,number]=>[p.lat,p.lng];
+type Rect={x:number;y:number;w:number;h:number};
+const intersects=(a:Rect,b:Rect)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
+function Pin({poi,n,done,label,offset,es,onSelect}:{poi:POI;n?:number;done:boolean;label:boolean;offset?:{x:number;y:number;w:number};es:boolean;onSelect:()=>void}){
+ const name=es?poi.nameEs??poi.name:poi.name;
+ const icon=useMemo(()=>{
+  const body=document.createElement('span');body.className='radius-pin-body '+(label?'labeled':'dot')+(n?' numbered':'')+(done?' completed':'');
+  if(done||n)body.textContent=done?'✓':String(n);
+  const el=document.createElement('span');el.className='radius-pin-wrap';el.append(body);
+  if(label&&offset){
+   const chip=document.createElement('span');chip.className='radius-pin-label';chip.textContent=name;chip.style.left=offset.x+'px';chip.style.top=offset.y+'px';chip.style.width=offset.w+'px';el.append(chip);
+   const line=document.createElement('span');line.className='radius-pin-leader';const x=offset.x+offset.w/2,y=offset.y+12;line.style.width=Math.hypot(x,y)+'px';line.style.transform='rotate('+Math.atan2(y,x)+'rad)';el.prepend(line);
+  }
+  return L.divIcon({className:'radius-pin',html:el,iconSize:[24,24],iconAnchor:[12,12]});
+ },[name,n,done,label,offset?.x,offset?.y,offset?.w]);
+ return <Marker position={ll(poi)} title={name} alt={name} icon={icon} zIndexOffset={label?600:0} eventHandlers={{click:onSelect}}/>;
 }
-function MapMotion({center,position,focusKey,focused,followGps}:{center:{lat:number;lng:number};position:UserPosition|null;focusKey:number;focused:POI|null;followGps:boolean}){const map=useMap();const prev=useRef('');const hasGps=useRef(false);useEffect(()=>{const key=`${center.lat},${center.lng}:${focusKey}`;if(prev.current!==key){prev.current=key;map.setView(ll(followGps&&position?position:center),followGps&&position?16:15,{animate:false});if(position&&followGps)hasGps.current=true}if(position&&followGps&&!hasGps.current){hasGps.current=true;map.setView(ll(position),16)}},[map,center,position,focusKey,followGps]);useEffect(()=>{if(focused)map.panTo(ll(focused),{animate:true})},[focused,map]);useEffect(()=>{const observer=new ResizeObserver(()=>map.invalidateSize({pan:false}));observer.observe(map.getContainer());return()=>observer.disconnect()},[map]);return null}
-function Controls({position,center,onRetry,es}:{position:UserPosition|null;center:{lat:number;lng:number};onRetry:()=>void;es:boolean}){const map=useMap();const node=useRef<HTMLDivElement>(null);useEffect(()=>{if(node.current){L.DomEvent.disableClickPropagation(node.current);L.DomEvent.disableScrollPropagation(node.current)}},[]);return <div ref={node} className="map-first-controls"><button aria-label={es?'Acercar':'Zoom in'} onClick={()=>map.zoomIn()}>+</button><button aria-label={es?'Alejar':'Zoom out'} onClick={()=>map.zoomOut()}>−</button><button aria-label={es?'Mi ubicación':'Recenter on me'} onClick={()=>{if(!position)onRetry();map.setView(ll(position??center),16)}}><TravelIcon name="pin"/></button></div>}
-export function TravelMap({position,extraCenter,focusLocation=false,onSelectPOI,demo,demoFocusKey,focusedPOI,filteredPOIs=[],activeTour=[],nextStop,darkMode=false,markerStyle='dot',onMarkerCustomize,es=false,onRetry=()=>{},locationError,cityLabel,followGps=true,showRoute=true}:{position:UserPosition|null;extraCenter?:{lat:number;lng:number}|null;focusLocation?:boolean;onSelectPOI:(p:POI)=>void;demo:Demo;demoFocusKey:number;focusedPOI:POI|null;filteredPOIs?:POI[];activeTour?:POI[];nextStop?:POI;darkMode?:boolean;markerStyle?:MarkerStyle;onMarkerCustomize?:()=>void;es?:boolean;onRetry?:()=>void;locationError?:string|null;cityLabel?:string;followGps?:boolean;showRoute?:boolean}){
- const center=extraCenter??centers[demo]??centers.venice;const gps=!!position&&((followGps&&distanceKm(center,position)<28)||focusLocation);const origin=gps?position!:center;
- return <MapContainer center={ll(origin)} zoom={15} zoomControl={false} attributionControl className={'travel-map '+(darkMode?'map-dark':'')}><TileLayer keepBuffer={2} attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>' url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"/>{showRoute&&activeTour.length>1&&<Polyline positions={activeTour.map(ll)} pathOptions={{color:darkMode?'#2DD4BF':'#0F766E',weight:5,opacity:.9,lineCap:'round',lineJoin:'round',dashArray:'7 9'}}/>}<ClusterPins places={filteredPOIs} tour={activeTour} next={nextStop} selected={focusedPOI} origin={origin} onSelect={onSelectPOI} es={es}/>{position&&<><Circle center={ll(position)} radius={Math.min(position.accuracy,3000)} interactive={false} pathOptions={{stroke:false,fillColor:'#0F766E',fillOpacity:.11}}/><LocationMarker at={ll(position)} style={markerStyle} onCustomize={onMarkerCustomize} es={es}/></>}<MapMotion center={center} position={position} focusKey={demoFocusKey} focused={focusedPOI} followGps={gps}/><Controls position={position} center={center} onRetry={onRetry} es={es}/>{locationError&&!position&&<button className="map-location-status" onClick={onRetry}>{es?`Ubicación desactivada · ${cityLabel??demo}`:`Location off · showing ${cityLabel??demo}`}</button>}</MapContainer>
+function Pins({places,tour,next,completed,origin,onSelect,es}:{places:POI[];tour:POI[];next?:POI;completed:string[];origin:LatLng;onSelect:(p:POI)=>void;es:boolean}){
+ const map=useMap();const [revision,setRevision]=useState(0);
+ useMapEvents({moveend:()=>setRevision(v=>v+1),zoomend:()=>setRevision(v=>v+1),resize:()=>setRevision(v=>v+1)});
+ const pins=useMemo(()=>{
+  const size=map.getSize(), bounds=map.getBounds(), ordered=nearestPlaces(insideRadius(places,origin),origin);
+  const sightseeing=ordered.filter(p=>['sight','park'].includes(pinKind(p)));
+  const priorities=[...tour,...sightseeing.filter(p=>!p.id.includes('-osm-')),...sightseeing,...ordered];
+  const unique=[...new Map(priorities.map(p=>[p.id,p])).values()].filter(p=>distanceKm(origin,p)<=RADIUS_METRES/1000&&bounds.contains(ll(p)));
+  const visible=unique.filter(p=>bounds.contains(ll(p))); const chosen=new Map<string,{x:number;y:number;w:number}>();
+  const occupied:Rect[]=[{x:0,y:0,w:size.x,h:115},{x:0,y:size.y-84,w:size.x,h:84}];
+  // Collisions are checked in screen pixels. Offset chips have small leaders; no label crosses a map edge.
+  const possible=[[0,-40],[0,20],[-1,-12],[1,-12],[-1,-44],[1,-44],[-1,20],[1,20],[0,-72],[0,52],[-2,-60],[2,-60],[-2,36],[2,36],[0,-104],[0,84],[-2,-100],[2,76],[-2,76],[2,-100]];
+  for(const p of visible){
+   if(chosen.size>=12)break;
+   const point=map.latLngToContainerPoint(ll(p)), name=es?p.nameEs??p.name:p.name;
+   const w=Math.min(145,Math.max(58,Math.ceil(name.length*6.8)+14)),h=26;
+   for(const [side,y] of possible){
+    const x=side===0?-w/2:side<0?-w-14-(Math.abs(side)-1)*30:14+(side-1)*30;
+    const rect={x:point.x+x,y:point.y+y,w,h};
+    if(rect.x<5||rect.x+rect.w>size.x-5||rect.y<5||rect.y+rect.h>size.y-5||occupied.some(r=>intersects({...rect,x:rect.x-3,y:rect.y-3,w:rect.w+6,h:rect.h+6},r)))continue;
+    chosen.set(p.id,{x,y,w});occupied.push(rect);break;
+   }
+  }
+  const occupiedDots=new Set<string>();
+  return visible.filter(p=>{
+   if(chosen.has(p.id)||tour.some(s=>s.id===p.id)||completed.includes(p.id))return true;
+   const point=map.latLngToContainerPoint(ll(p)), key=Math.floor(point.x/10)+':'+Math.floor(point.y/10);
+   if(occupiedDots.has(key))return false;occupiedDots.add(key);return true;
+  }).map(p=>({p,offset:chosen.get(p.id)}));
+ },[map,revision,places,tour,completed,origin.lat,origin.lng,es]);
+ return <>{pins.map(({p,offset})=><Pin key={p.id} poi={p} n={p.id===next?.id?tour.findIndex(q=>q.id===p.id)+1:undefined} done={completed.includes(p.id)} label={!!offset} offset={offset} es={es} onSelect={()=>onSelect(p)}/>)}</>;
+}
+function fitRadius(map:L.Map,p:LatLng){const bounds=L.latLng(p.lat,p.lng).toBounds(RADIUS_METRES*2);map.fitBounds(bounds,{paddingTopLeft:[16,115],paddingBottomRight:[16,86],animate:false,maxZoom:16});}
+function MapMotion({origin,focusKey,focused,followGps,position}:{origin:LatLng;focusKey:number;focused:POI|null;followGps:boolean;position:UserPosition|null}){
+ const map=useMap(),last=useRef(''),firstGps=useRef(false);
+ useEffect(()=>{const key=String(focusKey);if(last.current!==key||!firstGps.current&&followGps&&position){last.current=key;fitRadius(map,origin);if(followGps&&position)firstGps.current=true}},[map,origin.lat,origin.lng,focusKey,followGps,position]);
+ useEffect(()=>{if(focused)map.panTo(ll(focused),{animate:true})},[focused,map]);
+ useEffect(()=>{const observer=new ResizeObserver(()=>map.invalidateSize({pan:false}));observer.observe(map.getContainer());return()=>observer.disconnect()},[map]);return null;
+}
+function RadiusLabel({origin,es}:{origin:LatLng;es:boolean}){
+ // South point on the geodesic circle, not an estimated city label.
+ const south={lat:origin.lat-RADIUS_METRES/6371000*180/Math.PI,lng:origin.lng};
+ const icon=useMemo(()=>{const el=document.createElement('span');el.textContent=es?'3 millas':'3 miles';return L.divIcon({className:'radius-label',html:el,iconSize:[64,24],iconAnchor:[32,12]})},[es]);
+ return <Marker position={ll(south)} icon={icon} interactive={false} keyboard={false} zIndexOffset={500}/>;
+}
+function Recenter({position,center,onRetry,onRecenter,es}:{position:UserPosition|null;center:LatLng;onRetry:()=>void;onRecenter:()=>void;es:boolean}){
+ const map=useMap();return <button className="radius-recenter" aria-label={es?'Mi ubicación':'Recenter on me'} onClick={()=>{onRecenter();if(!position)onRetry();fitRadius(map,position??center)}}><TravelIcon name="locate"/></button>
+}
+export function TravelMap({position,extraCenter,focusLocation=false,onSelectPOI,demo,demoFocusKey,focusedPOI,filteredPOIs=[],activeTour=[],nextStop,completed=[],onRecenter=()=>{},darkMode=false,onMarkerCustomize,es=false,onRetry=()=>{},locationError,cityLabel,followGps=true,showControls=true}:{position:UserPosition|null;extraCenter?:LatLng|null;focusLocation?:boolean;onSelectPOI:(p:POI)=>void;demo:Demo;demoFocusKey:number;focusedPOI:POI|null;filteredPOIs?:POI[];activeTour?:POI[];nextStop?:POI;completed?:string[];darkMode?:boolean;markerStyle?:MarkerStyle;onMarkerCustomize?:()=>void;es?:boolean;onRetry?:()=>void;locationError?:string|null;cityLabel?:string;followGps?:boolean;showControls?:boolean;onRecenter?:()=>void;showRoute?:boolean}){
+ const center=extraCenter??centers[demo]??centers.venice;const gps=!!position&&(followGps||focusLocation);const origin=gps?position!:center;
+ return <MapContainer center={ll(origin)} zoom={12} zoomControl={false} zoomSnap={.25} doubleClickZoom={false} scrollWheelZoom={false} attributionControl className="travel-map"><TileLayer keepBuffer={2} attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>' url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"/><Circle center={ll(origin)} radius={RADIUS_METRES} interactive={false} pathOptions={{color:'#0F766E',weight:2,fill:false,dashArray:'6 6'}}/><RadiusLabel origin={origin} es={es}/><Pins places={filteredPOIs} tour={activeTour} next={nextStop} completed={completed} origin={origin} onSelect={onSelectPOI} es={es}/>{gps&&position&&<><Circle center={ll(position)} radius={Math.min(position.accuracy,3000)} interactive={false} pathOptions={{stroke:false,fillColor:'#0F766E',fillOpacity:.15}}/><LocationMarker at={ll(position)} style="dot" onCustomize={onMarkerCustomize} es={es}/></>}<MapMotion origin={origin} position={position} focusKey={demoFocusKey} focused={focusedPOI} followGps={gps}/>{showControls&&<Recenter position={position} center={center} onRetry={onRetry} onRecenter={onRecenter} es={es}/>} {locationError&&!position&&showControls&&<button className="radius-location-status" onClick={onRetry}>{es?`Ubicación desactivada · ${cityLabel??demo}`:`Location off · showing ${cityLabel??demo}`}</button>}</MapContainer>
 }

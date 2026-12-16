@@ -37,6 +37,8 @@ function buildNarration(poi: POI, language:string) {
 export function POIBottomSheet({
   poi,
   position,
+  origin,
+  onCamera,
   nextPOI,
   previousPOI,
   destinationName,
@@ -53,6 +55,8 @@ export function POIBottomSheet({
 }: {
   poi: POI;
   position: UserPosition | null;
+  origin?: {lat:number;lng:number};
+  onCamera?:()=>void;
   nextPOI: POI | null;
   previousPOI: POI | null;
   destinationName: string;
@@ -67,7 +71,7 @@ export function POIBottomSheet({
   language?: string;
   kidMode?: boolean;
 }) {
-  const photo=useLandmarkPhoto(poi.id.includes("-osm-")?null:poi);
+  const photo=poi.imageUrl; // Bundled/licensed POI photos only; no live Wikipedia lookup.
   const swipe=useRef<{x:number;y:number}|null>(null);
   const [speaking, setSpeaking] = useState(false);
   const [loadingSpeech, setLoadingSpeech] = useState(false);
@@ -78,14 +82,15 @@ export function POIBottomSheet({
   const [feedback,setFeedback]=useState<string>(()=>localStorage.getItem(feedbackKey)||'');
   const speechLang = poi.wikiResearch?.language??language;
   const spanishMissing = poi.wikiResearch?.language!=='es' && language === 'es' && (!poi.nameEs?.trim() || !poi.shortDescriptionEs?.trim() || !poi.longDescriptionEs?.trim() || !poi.factsEs?.length);
-  const displayName = language === 'es' ? (poi.nameEs?.trim() || poi.name) : poi.name;
+  const displayName = language === 'pt' ? poi.namePt??poi.name : language === 'es' ? (poi.nameEs?.trim() || poi.name) : poi.name;
   const shortWiki=poi.wikiResearch?.extract?wikiAudioExcerpt(poi.wikiResearch):'';
-  const rawShort = shortWiki || (language === 'es' ? (poi.shortDescriptionEs?.trim() || poi.shortDescription) : poi.shortDescription);
-  const rawLong = language === 'es' ? (poi.longDescriptionEs?.trim() || poi.longDescription) : poi.longDescription;
-  const displayFacts = language === 'es' ? (poi.factsEs?.length ? poi.factsEs : poi.facts) : poi.facts;
+  const rawShort = shortWiki || (language==='pt'?poi.shortDescriptionPt??poi.shortDescription:language === 'es' ? (poi.shortDescriptionEs?.trim() || poi.shortDescription) : poi.shortDescription);
+  const rawLong = language==='pt'?poi.longDescriptionPt??poi.longDescription:language === 'es' ? (poi.longDescriptionEs?.trim() || poi.longDescription) : poi.longDescription;
+  const displayFacts = language==='pt'?poi.factsPt??poi.facts:language === 'es' ? (poi.factsEs?.length ? poi.factsEs : poi.facts) : poi.facts;
   const displayShort = kidMode ? rawShort.split(/(?<=[.!?])\s+/)[0] : rawShort;
   const displayLong = kidMode ? rawLong.split(/(?<=[.!?])\s+/).slice(0,2).join(' ') : rawLong;
-  const distance = position ? distanceMeters(position.lat, position.lng, poi.lat, poi.lng) : null;
+  const from=position??origin;
+  const distance = from ? distanceMeters(from.lat, from.lng, poi.lat, poi.lng) : null;
   const walkMinutes = distance !== null && distance < 50000 ? Math.max(1, Math.round(distance / 80)) : null;
 
   useEffect(() => {
@@ -108,13 +113,13 @@ export function POIBottomSheet({
   useEffect(() => {
     if (!speaking) return;
     const progress = getNarrationProgress();
-    const text = buildNarration(poi, language);
+    const text = poi.story?.[language as 'en'|'es'|'pt']??buildNarration(poi, language);
     speakInstantNarration(text, () => setSpeaking(false), speechLang, progress);
   }, [language]);
 
   useEffect(() => {
     if (!speaking || tourActive) return;
-    const text = buildNarration(poi, language);
+    const text = poi.story?.[language as 'en'|'es'|'pt']??buildNarration(poi, language);
     speakInstantNarration(text, () => setSpeaking(false), speechLang);
   }, [poi.id]);
 
@@ -126,7 +131,7 @@ export function POIBottomSheet({
       return;
     }
 
-    const text = buildNarration(poi, language);
+    const text = poi.story?.[language as 'en'|'es'|'pt']??buildNarration(poi, language);
     if (!('speechSynthesis' in window)) { setNotice(language==='es'?'Audio no disponible en este navegador.':'Audio is unavailable in this browser.'); return; }
     setNotice('');
     setSpeechError(false);
@@ -144,19 +149,19 @@ export function POIBottomSheet({
       transition={{ type: 'spring', stiffness: 360, damping: 34 }}
       aria-label={language==='es'?'Detalles de '+displayName:'Details for '+displayName}
       onTouchStart={e=>{swipe.current={x:e.touches[0].clientX,y:e.touches[0].clientY}}}
-      onTouchEnd={e=>{const start=swipe.current;swipe.current=null;if(!start)return;const x=e.changedTouches[0].clientX-start.x,y=e.changedTouches[0].clientY-start.y;if(Math.abs(x)>60&&Math.abs(x)>Math.abs(y)*1.5){if(x<0&&nextPOI)onNextPOI();if(x>0&&previousPOI)onPreviousPOI()}}}
+      onTouchEnd={e=>{const start=swipe.current;swipe.current=null;if(!start)return;const x=e.changedTouches[0].clientX-start.x,y=e.changedTouches[0].clientY-start.y;if(y>80&&Math.abs(y)>Math.abs(x)*1.5&&e.currentTarget.querySelector(".simple-card-scroll")?.scrollTop===0){onClose();return}if(Math.abs(x)>60&&Math.abs(x)>Math.abs(y)*1.5){if(x<0&&nextPOI)onNextPOI();if(x>0&&previousPOI)onPreviousPOI()}}}
     >
       <button className="sheet-close" onClick={onClose} aria-label={language==='es'?'Cerrar detalles':'Close place details'}><TravelIcon name="close"/></button>
       <div className="simple-card-scroll">
       <div className="simple-card-photo">{photo||poi.imageUrl?<img src={photo??poi.imageUrl} alt={displayName} referrerPolicy="no-referrer"/>:<div className="simple-photo-placeholder"><TravelIcon name={categoryIcon(categoryOf(poi))}/></div>}</div>
       {poi.photoCredit&&<p className="map-photo-credit">{poi.photoCredit.author} · <a href={poi.photoCredit.source} target="_blank" rel="noreferrer">Wikimedia Commons</a> · <a href={poi.photoCredit.licenseUrl} target="_blank" rel="noreferrer">{poi.photoCredit.license}</a></p>}
       <div className="simple-card-body">
-      <h2>{displayName}</h2><p className="poi-distance">{distance!==null?formatDistance(distance,language):(language==='es'?'Distancia con GPS':'Distance with GPS')}{walkMinutes?` · ${walkMinutes} min`:''}{poi.price&&<> · <span className={poi.price==='FREE'?'map-price-free':''}>{poi.price==='FREE'&&language==='es'?'GRATIS':poi.price}</span></>}{poi.openingHours&&<> · {poi.openingHours}</>}</p>
-      {!!displayFacts.length&&<div className="simple-card-facts"><h3>{poi.placeKind==='coffee'||poi.placeKind==='gelato'?(language==='es'?'BEBERÁS / PROBARÁS':'YOU WILL DRINK / TASTE'):categoryOf(poi)==='food'?(language==='es'?'COMERÁS':'YOU WILL EAT'):(language==='es'?'VERÁS':'YOU WILL SEE')}</h3><ul>{displayFacts.slice(0,3).map((fact,i)=><li key={i}>{fact}</li>)}</ul></div>}
+      <h2>{displayName}</h2><p className="poi-distance">{distance!==null?formatDistance(distance,language):(language==='es'?'Distancia con GPS':'Distance with GPS')}{walkMinutes?` · ~${walkMinutes} min`:''}{poi.price&&<> · <span className={poi.price==='FREE'?'map-price-free':''}>{poi.price==='FREE'&&language==='es'?'GRATIS':poi.price}</span></>}{poi.openingHours&&poi.verifiedDate&&<> · {poi.openingHours}</>}</p>
+      {!!displayFacts.length&&<div className="simple-card-facts"><h3>{poi.placeKind==='coffee'||poi.placeKind==='gelato'?(language==='es'?'BEBERÁS / PROBARÁS':'YOU WILL DRINK / TASTE'):categoryOf(poi)==='food'?(language==='es'?'COMERÁS':'YOU WILL EAT'):(language==='es'?'VERÁS':'YOU WILL SEE')}</h3><ul>{displayFacts.slice(0,5).map((fact,i)=><li key={i}>{fact}</li>)}</ul></div>}
       <p className="poi-description">{displayShort}{shortWiki&&<> · <a href={poi.wikiResearch!.article} target="_blank" rel="noreferrer">Wikipedia</a></>} {spanishMissing&&<small className="english-only-badge">{t(language,'englishOnly')}</small>}</p>
       {(poi.localTip||poi.localTipEs)&&<aside className="map-local-tip"><strong>{language==='es'?'Consejo local':'Local tip'}</strong><p>{language==='es'?poi.localTipEs??poi.localTip:poi.localTip}</p></aside>}
-      {poi.id.includes("-osm-")&&<p className="poi-story">{displayLong}</p>}
-      <div className="simple-card-actions"><button onClick={()=>setExpanded(v=>!v)}>{expanded?(language==='es'?'Menos':'Less'):(language==='es'?'Historia completa':'Full story')}</button><button onClick={onAskAI}>{language==='es'?'Preguntar IA':'Ask AI'}</button><button onClick={onToggleSaved} aria-pressed={saved} aria-label={saved?(language==='es'?'Quitar de guardados':'Remove from saved'):(language==='es'?'Guardar lugar':'Save place')}><TravelIcon name="star" solid={saved}/></button></div>
+      <p className="poi-story">{displayLong}</p>
+      <div className="simple-card-actions">{onCamera&&<button onClick={onCamera}><TravelIcon name="camera"/>{language==='es'?'Cámara':'Camera'}</button>}<button onClick={()=>setExpanded(v=>!v)}>{expanded?(language==='es'?'Menos':'Less'):(language==='es'?'Historia completa':'Full story')}</button><button onClick={onAskAI}>{language==='es'?'Preguntar IA':'Ask AI'}</button><button onClick={onToggleSaved} aria-pressed={saved} aria-label={saved?(language==='es'?'Quitar de guardados':'Remove from saved'):(language==='es'?'Guardar lugar':'Save place')}><TravelIcon name="star" solid={saved}/></button></div>
       {notice && <p className="poi-notice" role="status">{notice}</p>}
 
       {expanded && (

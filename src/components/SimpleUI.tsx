@@ -50,3 +50,16 @@ export function NearbySheet({es,collapsed,onToggle,children}:{es:boolean;collaps
     <div id="nearby-sheet-content" hidden={collapsed}>{children}</div>
   </section>;
 }
+
+export function MobileSheet({title,es,onClose,children}:{title:string;es:boolean;onClose:()=>void;children:React.ReactNode}){
+ const start=useRef<number|null>(null);
+ return <><button className="radius-sheet-backdrop" aria-label={es?'Cerrar menú':'Close menu'} onClick={onClose}/><section className="radius-sheet" aria-label={title} onKeyDown={e=>{if(e.key==='Escape')onClose()}}>
+ <header><button className="radius-drag" aria-label={es?'Desliza para cerrar':'Swipe down to close'} onPointerDown={e=>{start.current=e.clientY;e.currentTarget.setPointerCapture(e.pointerId)}} onPointerUp={e=>{if(start.current!==null&&e.clientY-start.current>24)onClose();start.current=null}} onClick={e=>{if(e.detail===0)onClose()}}><span/></button><div><h2>{title}</h2><button className="radius-close" onClick={onClose} aria-label={es?'Cerrar':'Close'}><TravelIcon name="close"/></button></div></header>
+ <div className="radius-sheet-content">{children}</div></section></>;
+}
+export type RowMetric={meters:number;seconds:number};
+export function RadiusPlaceRow({place,index,es,origin,complete,onSelect,onGo,metric,withFacts=false}:{place:POI;index?:number;es:boolean;origin:{lat:number;lng:number};complete?:boolean;onSelect:()=>void;onGo:()=>void;metric?:RowMetric;withFacts?:boolean}){
+ const km=metric?metric.meters/1000:distanceKm(origin,place),minutes=metric?Math.max(1,Math.ceil(metric.seconds/60)):walkingMinutes(km);
+ const facts=es?place.factsEs??place.facts:place.facts;
+ return <article className={'radius-place-row'+(complete?' complete':'')}><button className="radius-row-detail" onClick={onSelect}><span className="radius-number">{complete?'✓':index!==undefined?index+1:<TravelIcon name="pin"/>}</span><span className="radius-row-body"><strong>{es?place.nameEs??place.name:place.name}</strong><small>{!metric?'~':''}{minutes} min · {km.toFixed(2)} km</small>{withFacts&&facts.length>0&&<><small className="radius-see">{es?'VERÁS':'YOU WILL SEE'}</small><ul>{facts.slice(0,3).map((f,i)=><li key={i}>{f}</li>)}</ul></>}</span>{place.price&&<span className={place.price==='FREE'?'map-price-free':'radius-price'}>{es&&place.price==='FREE'?'GRATIS':place.price}</span>}</button><button className="radius-row-go" aria-label={(es?'Ir a ':'Go to ')+(es?place.nameEs??place.name:place.name)} disabled={complete} onClick={onGo}>{complete?'✓':es?'IR':'GO'}</button></article>
+}

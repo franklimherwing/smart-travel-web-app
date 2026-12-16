@@ -40,7 +40,7 @@ export function GuidedWalk({card,next,position,denied,lang,tripId,landmarks,mark
   const turn=route?.turns.find(t=>t.at>=along-5);
   const distance=turn?Math.max(0,turn.at-along):null;
   const remaining=route?Math.max(0,route.length-along):null;
-  const goalDistance=remaining??(position&&goal?distanceMeters(position,goal):null);
+  const goalDistance=remaining;
   const min=remaining!==null&&route?.length?Math.max(1,Math.round(route.seconds*(remaining/route.length)/60)):null;
 
   async function load(p:UserPosition,reroute=false){
@@ -114,7 +114,7 @@ export function GuidedWalk({card,next,position,denied,lang,tripId,landmarks,mark
     }
     if((snapped&&snapped.off<=40&&distance!==null&&distance<=95)||audio.playing)return;
     const now=Date.now(),elapsed=now-lastFact.current;
-    if(!heard.current.size||elapsed>=45_000){
+    if(!heard.current.size||elapsed>=150_000){
       const place=findWalkLandmark(landmarks,exact,{lat:goal.latitude,lng:goal.longitude},card.place.name,heard.current,lang);
       if(place){
         heard.current.add(place.key);lastFact.current=now;
@@ -125,7 +125,7 @@ export function GuidedWalk({card,next,position,denied,lang,tripId,landmarks,mark
       intro.current=true;lastFact.current=now;
       audio.announce({kind:'journey',text:`${l.intro} ${card.place.name}.`});return;
     }
-    if(elapsed>=45_000){
+    if(elapsed>=150_000){
       const i=factIndex.current,text=card.text.journeyFacts?.[i];
       if(text){lastFact.current=now;factIndex.current++;audio.announce({kind:'journey',text,language:storyLanguage,file:card.text.audio?.journey?.[i]||undefined})}
     }
