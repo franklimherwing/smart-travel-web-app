@@ -39,13 +39,15 @@ export function WalkMap({position,goal,route,bearing,follow,markerStyle}:{positi
   },[goal,failed]);
   useEffect(()=>{
     const m=map.current,src=m?.getSource<GeoJSONSource>('walk');
-    if(!ready||!src||!m||!route)return;
-    const path=route.path.map(coord);
+    if(!ready||!src||!m)return;
+    const path=route?route.path.map(coord):position?[coord(position),coord(goal)]:[];
+    if(path.length<2)return;
+    m.setPaintProperty('walk-line','line-dasharray',route?[1,0]:[1.4,1.8]);
     src.setData({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:path}});
     const bounds=new maplibregl.LngLatBounds(path[0],path[0]);
     for(const p of path)bounds.extend(p);
     m.fitBounds(bounds,{padding:48,maxZoom:17,duration:450});
-  },[route,ready]);
+  },[route,ready,goal,position]);
   useEffect(()=>{
     const m=map.current;if(!m||!position)return;
     if(!marker.current){
@@ -76,7 +78,7 @@ function FallbackMove({position,route,follow}:{position:Coord|null;route:WalkRou
 function FallbackMap({position,goal,route,follow,markerStyle}:{position:Coord|null;goal:Coord;route:WalkRoute|null;follow:boolean;markerStyle:MarkerStyle}){
   return <MapContainer center={latLng(goal)} zoom={15} zoomControl={false} className="walk-map" aria-label="Walking route map">
     <TileLayer url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" attribution="© OpenStreetMap contributors"/>
-    {route&&<><Polyline positions={route.path.map(latLng)} pathOptions={{color:'#fff',weight:9}}/><Polyline positions={route.path.map(latLng)} pathOptions={{color:'#0f766e',weight:5}}/></>}
+    {!route&&position&&<Polyline positions={[latLng(position),latLng(goal)]} pathOptions={{color:'#0F766E',weight:5,dashArray:'7 9',lineCap:'round'}}/>}{route&&<><Polyline positions={route.path.map(latLng)} pathOptions={{color:'#fff',weight:9}}/><Polyline positions={route.path.map(latLng)} pathOptions={{color:'#0f766e',weight:5}}/></>}
     <CircleMarker center={latLng(goal)} radius={8} pathOptions={{color:'#fff',weight:2,fillColor:'#0f766e',fillOpacity:1}}/>
     {position&&<LocationMarker at={latLng(position)} style={markerStyle}/>}
     <FallbackMove position={position} route={route} follow={follow}/>

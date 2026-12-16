@@ -17,18 +17,19 @@ export function PlaceRow({place,index,es,origin,completed,onClick}:{place:POI;in
   const cat=categoryOf(place);
   return <button className={'simple-place-row'+(completed?' complete':'')} onClick={onClick}>
     <span className="simple-row-number">{completed?'✓':index!==undefined?index+1:<TravelIcon name={cat==='food'?'food':cat==='nature'?'nature':'pin'}/>}</span>
-    <span className="simple-row-text"><strong>{es?(place.nameEs??place.name):place.name}</strong><small>{km===null?(es?'Distancia con GPS':'Distance with GPS'):`${walkingMinutes(km)} min · ${km.toFixed(1)} km`}</small></span><TravelIcon name="chevron"/>
+    <span className="simple-row-text"><strong>{es?(place.nameEs??place.name):place.name}</strong><small>{km===null?(es?'Distancia con GPS':'Distance with GPS'):`${walkingMinutes(km)} min · ${km.toFixed(1)} km`}{place.price&&<> · <span className={place.price==='FREE'?'map-price-free':''}>{es&&place.price==='FREE'?'GRATIS':place.price}</span></>}</small></span><TravelIcon name="chevron"/>
   </button>;
 }
-export function TodaySheet({title,summary,stops,es,origin,onGo,onSelect,onView}:{title:string;summary:string;stops:POI[];es:boolean;origin:{lat:number;lng:number}|null;onGo:()=>void;onSelect:(p:POI)=>void;onView?:(v:'list'|'map')=>void}){
-  const [level,setLevel]=useState(1);
+export function TodaySheet({title,summary,stops,es,origin,onGo,onSelect,nextStop,onItinerary,onCustomize,extras}:{title:string;summary:string;stops:POI[];es:boolean;origin:{lat:number;lng:number}|null;onGo:()=>void;onSelect:(p:POI)=>void;nextStop?:POI;onItinerary:()=>void;onCustomize:()=>void;extras?:React.ReactNode}){
+  const [level,setLevel]=useState(0);
   const pointer=useRef<number|null>(null);
   function step(delta:number){setLevel(v=>Math.max(0,Math.min(2,v+delta)))}
+  const shown=level?stops:nextStop?[nextStop]:[];
   return <section className={'simple-today-sheet level-'+level} aria-label={title}>
     <button className="simple-sheet-handle" aria-label={es?'Cambiar tamaño de lista':'Resize itinerary sheet'} onPointerDown={e=>{pointer.current=e.clientY;e.currentTarget.setPointerCapture(e.pointerId)}} onPointerUp={e=>{const start=pointer.current;pointer.current=null;if(start!==null&&Math.abs(e.clientY-start)>20)step(e.clientY<start?1:-1);else setLevel(v=>(v+1)%3)}} onPointerCancel={()=>{pointer.current=null}} onClick={e=>{if(e.detail===0)setLevel(v=>(v+1)%3)}}><span/></button>
-    <div className="simple-heading"><h2>{title}</h2>{onView&&<Toggle value="map" es={es} onChange={onView}/>}</div><p className="simple-summary">{summary}</p>
-    {level>0&&<div className="simple-sheet-list">{stops.slice(0,level===1?3:stops.length).map((p,i)=><PlaceRow key={p.id} place={p} index={i} es={es} origin={i?stops[i-1]:origin} onClick={()=>onSelect(p)}/>)}</div>}
-    <button className="simple-primary" disabled={!stops.length} onClick={onGo}>{es?'IR':'GO'}</button>
+    <button className="map-sheet-title" aria-expanded={level>0} onClick={()=>setLevel(v=>v===0?1:0)}><h2>{title}</h2><TravelIcon name="chevron"/></button><p className="simple-summary">{summary}</p>
+    <div className="simple-sheet-list">{shown.map(p=>{const i=stops.findIndex(s=>s.id===p.id);return <PlaceRow key={p.id} place={p} index={i} es={es} origin={i>0?stops[i-1]:origin} onClick={()=>onSelect(p)}/>})}{!shown.length&&<p className="simple-note">{es?'No hay paradas disponibles.':'No stops available.'}</p>}{level>0&&<><button className="simple-text-action" onClick={onItinerary}>{es?'Mi itinerario':'My itinerary'}<TravelIcon name="chevron"/></button><button className="simple-text-action" onClick={onCustomize}>{es?'Configurar recorrido':'Customize tour'}<TravelIcon name="chevron"/></button>{extras}</>}</div>
+    <button className="simple-primary" disabled={!nextStop} onClick={onGo}>{es?'IR':'GO'}</button>
   </section>;
 }
 export function MenuRow({icon,label,detail,onClick}:{icon:IconName;label:string;detail?:string;onClick:()=>void}){

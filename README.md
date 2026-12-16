@@ -122,3 +122,7 @@ The currently deployed app displayed **v0.17.0** in More → About. Preserve its
 - Git: `git checkout 8d80dd34d30b0d4c3ec67b4248270a9f200c8b86` (exact original release), or check out `backup-v0.17.0-before-map-first-2026-12-16`; rebuild and deploy when needed. Do not overwrite or reset main.
 - Cloudflare: Workers & Pages → smart-travel-web-app → Deployments → promote the previous successful version `e64accf2` to 100%; reload and check More → About.
 - For a non-Git copy: restore the untouched backup ZIP into a separate clean folder, build and redeploy. This repository uses Git, so the complete historical source tree is the backup.
+
+### v0.19.0 design and open data
+
+See [MAP-FIRST-v0.19.0.md](MAP-FIRST-v0.19.0.md) for map-first behavior, source and license rules, offline data refresh, and test procedure. Release readiness requires verifying the actual generated Venice pack and the production preview; a successful UI-only build does not prove the data target was met.

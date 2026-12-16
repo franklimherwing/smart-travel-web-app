@@ -25,4 +25,15 @@ export interface POI {
   imageUrl?: string;
   sources: POISource[];
   wikiResearch?: WikiResearch;
+  placeKind?: 'sight'|'food'|'coffee'|'gelato'|'market'|'park'|'toilet'|'water';
+  openingHours?: string;
+  website?: string;
+  phone?: string;
+  cuisine?: string;
+  address?: string;
+  price?: string;
+  localTip?: string;
+  localTipEs?: string;
+  photoCredit?: {author:string;license:string;licenseUrl:string;source:string};
+  qualityScore?: number;
 }

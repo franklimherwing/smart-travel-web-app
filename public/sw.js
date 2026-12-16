@@ -1,4 +1,4 @@
-const CACHE = 'smart-travel-v0.17.0';
+const CACHE = 'smart-travel-v0.19.0';
 const CORE = ['/', '/index.html', '/manifest.webmanifest'];
 async function prepare(){
  const cache=await caches.open(CACHE);
@@ -9,6 +9,8 @@ async function prepare(){
  if(!assets.some(a=>a.endsWith('.js')))throw new Error('App bundle missing');
  await cache.addAll([...new Set([...CORE.filter(p=>p!='/index.html'&&p!='/'),...assets])]);
  await cache.put('/index.html',response);
+ // The POI records live in the JS bundle. Cache photos in the background without requiring network for installation.
+ try{const r=await fetch('/city-packs/venice/manifest.json',{cache:'reload'});if(r.ok&&r.headers.get('content-type')?.includes('json')){const manifest=await r.clone().json();await cache.put('/city-packs/venice/manifest.json',r);for(const photo of (manifest.photos??[]).slice(0,300)){if(typeof photo==='string'&&photo.startsWith('/city-packs/venice/photos/'))await cache.add(photo).catch(()=>{})}}}catch{}
 }
 self.addEventListener('install',event=>event.waitUntil(prepare().then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('smart-travel-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
@@ -31,5 +33,5 @@ self.addEventListener('fetch',event=>{
    })());return;
  }
  if(event.request.mode==='navigate'){event.respondWith(fetch(event.request).catch(async()=>await caches.match('/index.html')||Response.error()));return}
- event.respondWith((async()=>{const cache=await caches.open(CACHE);const cached=await cache.match(event.request);if(cached)return cached;const response=await fetch(event.request);if(response.ok&&url.pathname.startsWith('/assets/'))await cache.put(event.request,response.clone());return response})());
+ event.respondWith((async()=>{const cache=await caches.open(CACHE);const cached=await cache.match(event.request);if(cached)return cached;const response=await fetch(event.request);if(response.ok&&(url.pathname.startsWith('/assets/')||url.pathname.startsWith('/city-packs/venice/')))await cache.put(event.request,response.clone());return response})());
 });

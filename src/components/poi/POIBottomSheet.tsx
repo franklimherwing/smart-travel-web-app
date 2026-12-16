@@ -67,7 +67,7 @@ export function POIBottomSheet({
   language?: string;
   kidMode?: boolean;
 }) {
-  const photo=useLandmarkPhoto(poi);
+  const photo=useLandmarkPhoto(poi.id.includes("-osm-")?null:poi);
   const swipe=useRef<{x:number;y:number}|null>(null);
   const [speaking, setSpeaking] = useState(false);
   const [loadingSpeech, setLoadingSpeech] = useState(false);
@@ -149,10 +149,13 @@ export function POIBottomSheet({
       <button className="sheet-close" onClick={onClose} aria-label={language==='es'?'Cerrar detalles':'Close place details'}><TravelIcon name="close"/></button>
       <div className="simple-card-scroll">
       <div className="simple-card-photo">{photo||poi.imageUrl?<img src={photo??poi.imageUrl} alt={displayName} referrerPolicy="no-referrer"/>:<div className="simple-photo-placeholder"><TravelIcon name={categoryIcon(categoryOf(poi))}/></div>}</div>
+      {poi.photoCredit&&<p className="map-photo-credit">{poi.photoCredit.author} · <a href={poi.photoCredit.source} target="_blank" rel="noreferrer">Wikimedia Commons</a> · <a href={poi.photoCredit.licenseUrl} target="_blank" rel="noreferrer">{poi.photoCredit.license}</a></p>}
       <div className="simple-card-body">
-      <h2>{displayName}</h2><p className="poi-distance">{distance!==null?formatDistance(distance,language):(language==='es'?'Distancia con GPS':'Distance with GPS')}{walkMinutes?` · ${walkMinutes} min`:''}</p>
-      {!!displayFacts.length&&<div className="simple-card-facts"><h3>{categoryOf(poi)==='food'?(language==='es'?'COMERÁS':'YOU WILL EAT'):(language==='es'?'VERÁS':'YOU WILL SEE')}</h3><ul>{displayFacts.slice(0,3).map((fact,i)=><li key={i}>{fact}</li>)}</ul></div>}
+      <h2>{displayName}</h2><p className="poi-distance">{distance!==null?formatDistance(distance,language):(language==='es'?'Distancia con GPS':'Distance with GPS')}{walkMinutes?` · ${walkMinutes} min`:''}{poi.price&&<> · <span className={poi.price==='FREE'?'map-price-free':''}>{poi.price==='FREE'&&language==='es'?'GRATIS':poi.price}</span></>}{poi.openingHours&&<> · {poi.openingHours}</>}</p>
+      {!!displayFacts.length&&<div className="simple-card-facts"><h3>{poi.placeKind==='coffee'||poi.placeKind==='gelato'?(language==='es'?'BEBERÁS / PROBARÁS':'YOU WILL DRINK / TASTE'):categoryOf(poi)==='food'?(language==='es'?'COMERÁS':'YOU WILL EAT'):(language==='es'?'VERÁS':'YOU WILL SEE')}</h3><ul>{displayFacts.slice(0,3).map((fact,i)=><li key={i}>{fact}</li>)}</ul></div>}
       <p className="poi-description">{displayShort}{shortWiki&&<> · <a href={poi.wikiResearch!.article} target="_blank" rel="noreferrer">Wikipedia</a></>} {spanishMissing&&<small className="english-only-badge">{t(language,'englishOnly')}</small>}</p>
+      {(poi.localTip||poi.localTipEs)&&<aside className="map-local-tip"><strong>{language==='es'?'Consejo local':'Local tip'}</strong><p>{language==='es'?poi.localTipEs??poi.localTip:poi.localTip}</p></aside>}
+      {poi.id.includes("-osm-")&&<p className="poi-story">{displayLong}</p>}
       <div className="simple-card-actions"><button onClick={()=>setExpanded(v=>!v)}>{expanded?(language==='es'?'Menos':'Less'):(language==='es'?'Historia completa':'Full story')}</button><button onClick={onAskAI}>{language==='es'?'Preguntar IA':'Ask AI'}</button><button onClick={onToggleSaved} aria-pressed={saved} aria-label={saved?(language==='es'?'Quitar de guardados':'Remove from saved'):(language==='es'?'Guardar lugar':'Save place')}><TravelIcon name="star" solid={saved}/></button></div>
       {notice && <p className="poi-notice" role="status">{notice}</p>}
 
