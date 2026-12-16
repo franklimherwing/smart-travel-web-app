@@ -65,7 +65,7 @@ function narrationText(poi: POI, language:string) {
 
 export default function App() {
   const { position, error, retry } = useGeolocation();
-  const allPOIs = useMemo(() => withSpanishPOIs(mergePlaces(withVeniceGuides([...europePOIs, ...romePOIs, ...romeExploreResearch, ...romeExpansionPOIs, ...bostonPOIs, ...guatemalaCityPOIs, ...guatemalaExpansionPOIs, ...zacapaPOIs, ...zacapaExtraPOIs, ...zacapaExpansionPOIs]),venicePack)), []);
+  const allPOIs = useMemo(() => withSpanishPOIs(withVeniceGuides(mergePlaces([...europePOIs, ...romePOIs, ...romeExploreResearch, ...romeExpansionPOIs, ...bostonPOIs, ...guatemalaCityPOIs, ...guatemalaExpansionPOIs, ...zacapaPOIs, ...zacapaExtraPOIs, ...zacapaExpansionPOIs],venicePack))), []);
   const [gpsAlerts,setGpsAlerts]=useState(()=>localStorage.getItem('smarttravel-gps-alerts')!=='off');
   const [gpsRadius,setGpsRadius]=useState(()=>{const n=Number(localStorage.getItem('smarttravel-gps-radius'));return [50,100,200,300].includes(n)?n:100});
   const [showGpsSettings,setShowGpsSettings]=useState(false);

@@ -38,4 +38,16 @@ pt:'Fique em frente à fachada da biblioteca na Piazzetta. Olhe para os arcos re
 see:['Repeated Renaissance arches','Sculptural facade ornament','View toward the Doge’s Palace'],seeEs:['Arcos renacentistas repetidos','Ornamentos de la fachada','Vista hacia el Palacio Ducal'],seePt:['Arcos renascentistas repetidos','Ornamentos da fachada','Vista do Palácio Ducal'],source:'https://en.wikipedia.org/wiki/Biblioteca_Marciana'}
 ];
 const convert=(g:Guide,original?:POI):POI=>({...original,id:g.id,name:original?.name??g.name,nameEs:g.nameEs,namePt:g.namePt,category:g.category,emoji:original?.emoji??'',lat:g.lat,lng:g.lng,triggerRadius:original?.triggerRadius??60,placeKind:'sight',shortDescription:g.see.join(' · '),shortDescriptionEs:g.seeEs.join(' · '),shortDescriptionPt:g.seePt.join(' · '),longDescription:g.en,longDescriptionEs:g.es,longDescriptionPt:g.pt,facts:g.see,factsEs:g.seeEs,factsPt:g.seePt,price:g.price??original?.price,localTip:g.tip??original?.localTip,localTipEs:g.tipEs??original?.localTipEs,lookFor:g.see,symbolsExplained:g.symbols??[],guideDirection:{en:g.en,es:g.es,pt:g.pt},youWillSee:g.see,story:{en:g.en,es:g.es,pt:g.pt},sources:[...(original?.sources??[]),...[g.source,...(g.extraSources??[])].map(url=>({label:'Wikipedia · CC BY-SA 4.0',url}))],qualityScore:100,verifiedDate:'2026-12-16'});
-export function withVeniceGuides(places:POI[]){const result=places.map(p=>{const g=guides.find(g=>g.id===p.id);return g?convert(g,p):p});for(const g of guides)if(!result.some(p=>p.id===g.id))result.push(convert(g));return result}
+// Keep the existing OSM identity (and saved itinerary/progress) for the same building.
+const existingGuideAlias:Record<string,string>={'venice-osm-way-206333242':'venice-marciana'};
+export function withVeniceGuides(places:POI[]){
+ const matched=new Set<string>();
+ const result=places.map(p=>{
+  const g=guides.find(g=>g.id===(existingGuideAlias[p.id]??p.id));
+  if(!g)return p;
+  matched.add(g.id);
+  return convert({...g,id:p.id,lat:p.lat,lng:p.lng},p);
+ });
+ for(const g of guides)if(!matched.has(g.id))result.push(convert(g));
+ return result;
+}
