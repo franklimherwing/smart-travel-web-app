@@ -156,3 +156,11 @@ button:focus-visible,a:focus-visible,summary:focus-visible {outline:2px solid va
 .simple-shell .tour-time-picker button{font-size:14px}
 .simple-shell .simple-top h1{flex:1}
 .simple-shell .simple-language button{min-width:48px}
+/* Keep the only primary action at thumb reach even while reading a long story. */
+.simple-shell .poi-sheet{display:flex;flex-direction:column;overflow:hidden}
+.simple-shell .poi-sheet .simple-card-scroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
+.simple-shell .poi-sheet .simple-card-body{padding-bottom:16px}
+.simple-card-footer{flex:none;padding:12px 20px max(16px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;background:var(--surface);border-top:1px solid var(--line);z-index:3}
+.simple-shell .poi-sheet .sheet-close{z-index:4}
+.simple-today-sheet .simple-heading{margin:0}
+.simple-today-sheet .simple-heading h2{flex:1}

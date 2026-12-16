@@ -20,13 +20,13 @@ export function PlaceRow({place,index,es,origin,completed,onClick}:{place:POI;in
     <span className="simple-row-text"><strong>{es?(place.nameEs??place.name):place.name}</strong><small>{km===null?(es?'Distancia con GPS':'Distance with GPS'):`${walkingMinutes(km)} min · ${km.toFixed(1)} km`}</small></span><TravelIcon name="chevron"/>
   </button>;
 }
-export function TodaySheet({title,summary,stops,es,origin,onGo,onSelect}:{title:string;summary:string;stops:POI[];es:boolean;origin:{lat:number;lng:number}|null;onGo:()=>void;onSelect:(p:POI)=>void}){
+export function TodaySheet({title,summary,stops,es,origin,onGo,onSelect,onView}:{title:string;summary:string;stops:POI[];es:boolean;origin:{lat:number;lng:number}|null;onGo:()=>void;onSelect:(p:POI)=>void;onView?:(v:'list'|'map')=>void}){
   const [level,setLevel]=useState(1);
   const pointer=useRef<number|null>(null);
   function step(delta:number){setLevel(v=>Math.max(0,Math.min(2,v+delta)))}
   return <section className={'simple-today-sheet level-'+level} aria-label={title}>
     <button className="simple-sheet-handle" aria-label={es?'Cambiar tamaño de lista':'Resize itinerary sheet'} onPointerDown={e=>{pointer.current=e.clientY;e.currentTarget.setPointerCapture(e.pointerId)}} onPointerUp={e=>{const start=pointer.current;pointer.current=null;if(start!==null&&Math.abs(e.clientY-start)>20)step(e.clientY<start?1:-1);else setLevel(v=>(v+1)%3)}} onPointerCancel={()=>{pointer.current=null}} onClick={e=>{if(e.detail===0)setLevel(v=>(v+1)%3)}}><span/></button>
-    <h2>{title}</h2><p className="simple-summary">{summary}</p>
+    <div className="simple-heading"><h2>{title}</h2>{onView&&<Toggle value="map" es={es} onChange={onView}/>}</div><p className="simple-summary">{summary}</p>
     {level>0&&<div className="simple-sheet-list">{stops.slice(0,level===1?3:stops.length).map((p,i)=><PlaceRow key={p.id} place={p} index={i} es={es} origin={i?stops[i-1]:origin} onClick={()=>onSelect(p)}/>)}</div>}
     <button className="simple-primary" disabled={!stops.length} onClick={onGo}>{es?'IR':'GO'}</button>
   </section>;

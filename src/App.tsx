@@ -271,7 +271,7 @@ export default function App() {
       {showNearby&&<div className="simple-inline"><button onClick={()=>setSelectedPOI(nearbyPOI)}>{es?'Cerca: ':'Nearby: '}{es?nearbyPOI.nameEs??nearbyPOI.name:nearbyPOI.name}</button><button onClick={()=>setDismissedNearbyId(nearbyPOI.id)} aria-label={es?'Cerrar':'Dismiss'}><TravelIcon name="close"/></button></div>}
       <div className="simple-bottom-action"><button className="simple-primary" disabled={!nextStop} onClick={()=>startWalk(nextStop)}>{es?'IR':'GO'}</button></div>
     </section>}
-    {!mainPanel&&mapView&&<><div className="simple-map-toggle"><Toggle value="map" es={es} onChange={v=>{setView(v);setTab('today')}}/></div><TodaySheet title={title} summary={summary} stops={displayStops} es={es} origin={position} onGo={()=>startWalk(nextStop)} onSelect={setSelectedPOI}/></>}
+    {!mainPanel&&mapView&&<TodaySheet title={title} summary={summary} stops={displayStops} es={es} origin={position} onGo={()=>startWalk(nextStop)} onSelect={setSelectedPOI} onView={tab==='today'?setView:undefined}/>}
     {!mainPanel&&tab==='nearby'&&<section className="simple-page simple-nearby"><div className="simple-heading"><h2>{es?'Cerca de mí':'Near Me'}</h2></div>
       <button className={nearby.enabled?'simple-secondary':'simple-primary'} onClick={toggleNearby}>{nearby.enabled?(es?'Detener audio':'Stop audio'):(es?'Iniciar audio cercano':'Listen nearby')}</button>
           {!nearbyBlocked && (nearby.enabled || nearby.failed) && <section className="nearby-player" aria-label={es ? 'Audio cercano' : 'Nearby audio'}>

@@ -941,7 +941,7 @@ button:active { transform: scale(.96); }
 .trip-timeline{display:grid;gap:9px}
 .trip-stop{display:grid;gap:5px;border:1px solid #F3F4F6;border-radius:13px;padding:11px;scroll-margin-top:12px}
 .trip-stop.trip-highlight{border-color:#0F766E;box-shadow:0 4px 20px rgba(0,0,0,0.08)}
-.trip-stop h3{margin:0;font:700 1.1rem Georgia,serif}
+.trip-stop h3{margin:0;font:700 1.1rem system-ui,sans-serif}
 .trip-stop-meta,.trip-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .trip-stop-meta small{color:#6B7280}.trip-arrived{color:#0F766E}
 .trip-secondary{font:inherit;font-size:.85rem;min-height:38px;border:1px solid #E5E7EB;border-radius:9px;background:transparent;color:inherit;padding:5px 8px;cursor:pointer}
@@ -961,7 +961,7 @@ button:active { transform: scale(.96); }
 .trip-tools{padding:10px 0;border-bottom:1px solid #E5E7EB}
 .trip-tools summary{cursor:pointer;font-weight:650}
 .trip-tools[open] summary{margin-bottom:10px}
-.trip-day-heading{margin:4px 0;font:700 1.15rem Georgia,serif}
+.trip-day-heading{margin:4px 0;font:700 1.15rem system-ui,sans-serif}
 
 /* Current location and the independently selected destination. */
 .location-pill--with-language{flex-direction:row;align-items:center;justify-content:space-between;gap:8px;padding:4px 8px 4px 10px}
@@ -981,7 +981,7 @@ button:active { transform: scale(.96); }
 .city-picker{position:fixed;inset:0;width:min(440px,calc(100vw - 24px));max-width:none;max-height:min(65dvh,580px);margin:auto;padding:12px;border:0;border-radius:22px;background:#FFFFFF;color:#111111;box-shadow:0 4px 20px rgba(0,0,0,0.08)}
 .city-picker::backdrop{background:#111111}
 .city-picker header{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:2px 6px 6px}
-.city-picker h2{margin:0;font:700 22px Georgia,serif}
+.city-picker h2{margin:0;font:700 22px system-ui,sans-serif}
 .city-picker header button{border:0;border-radius:12px;font-size:22px;min-width:44px;min-height:44px;background:transparent;color:inherit;cursor:pointer}
 .city-picker-list{display:grid;gap:5px}
 .city-picker-list button{display:grid;grid-template-columns:26px 1fr auto;align-items:center;min-height:45px;padding:6px 12px;border:0;border-radius:12px;background:#F3F4F6;color:inherit;text-align:left;cursor:pointer}
@@ -1186,7 +1186,7 @@ button:active { transform: scale(.96); }
 .location-marker-dialog{position:fixed;inset:auto 10px max(16px,env(safe-area-inset-bottom));width:min(380px,calc(100% - 20px));max-width:none;margin:0 auto;border:1px solid #6B7280;border-radius:20px;padding:12px;background:#FFFFFF;color:#111111}
 .location-marker-dialog::backdrop{background:#111111}
 .location-marker-dialog header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px}
-.location-marker-dialog h2{margin:0;font:700 22px Georgia,serif}
+.location-marker-dialog h2{margin:0;font:700 22px system-ui,sans-serif}
 .location-marker-dialog button{min-height:44px;min-width:44px;background:white;color:#111111;border:1px solid #E5E7EB;border-radius:12px;cursor:pointer}
 .location-marker-dialog>button{display:flex;align-items:center;gap:10px;width:100%;margin-top:5px;padding:5px 10px;text-align:left;font-weight:650}
 .location-marker-dialog>button[aria-pressed=true]{background:#F3F4F6;border-color:#0F766E}
