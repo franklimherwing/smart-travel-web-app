@@ -6,7 +6,7 @@ import { categoryOf } from '../data/categories';
 
 export type Tab = 'today' | 'map' | 'nearby' | 'more';
 export function TabBar({tab,es,onChange}:{tab:Tab;es:boolean;onChange:(t:Tab)=>void}){
-  const tabs: [Tab,IconName,string][] = [['today','calendar',es?'Hoy':'Today'],['map','map',es?'Mapa':'Map'],['nearby','pin',es?'Cerca de mí':'Near Me'],['more','more',es?'Más':'More']];
+  const tabs: [Tab,IconName,string][] = [['map','home',es?'Inicio':'Home'],['today','calendar',es?'Mi itinerario':'My itinerary'],['nearby','pin',es?'Cerca de mí':'Near Me'],['more','more',es?'Más':'More']];
   return <nav className="simple-tabs" aria-label={es?'Navegación principal':'Main navigation'}>{tabs.map(([id,icon,label])=><button key={id} aria-current={tab===id?'page':undefined} onClick={()=>onChange(id)}><TravelIcon name={icon}/><span>{label}</span></button>)}</nav>;
 }
 export function Toggle({value,es,onChange}:{value:'list'|'map';es:boolean;onChange:(v:'list'|'map')=>void}){
@@ -20,8 +20,8 @@ export function PlaceRow({place,index,es,origin,completed,onClick}:{place:POI;in
     <span className="simple-row-text"><strong>{es?(place.nameEs??place.name):place.name}</strong><small>{km===null?(es?'Distancia con GPS':'Distance with GPS'):`${walkingMinutes(km)} min · ${km.toFixed(1)} km`}{place.price&&<> · <span className={place.price==='FREE'?'map-price-free':''}>{es&&place.price==='FREE'?'GRATIS':place.price}</span></>}</small></span><TravelIcon name="chevron"/>
   </button>;
 }
-export function TodaySheet({title,summary,stops,es,origin,onGo,onSelect,nextStop,onItinerary,onCustomize,extras}:{title:string;summary:string;stops:POI[];es:boolean;origin:{lat:number;lng:number}|null;onGo:()=>void;onSelect:(p:POI)=>void;nextStop?:POI;onItinerary:()=>void;onCustomize:()=>void;extras?:React.ReactNode}){
-  const [level,setLevel]=useState(0);
+export function TodaySheet({title,summary,stops,es,origin,onGo,onSelect,nextStop,onItinerary,onCustomize,extras,initialLevel=0}:{title:string;summary:string;stops:POI[];es:boolean;origin:{lat:number;lng:number}|null;onGo:()=>void;onSelect:(p:POI)=>void;nextStop?:POI;onItinerary:()=>void;onCustomize:()=>void;extras?:React.ReactNode;initialLevel?:number}){
+  const [level,setLevel]=useState(initialLevel);
   const pointer=useRef<number|null>(null);
   function step(delta:number){setLevel(v=>Math.max(0,Math.min(2,v+delta)))}
   const shown=level?stops:nextStop?[nextStop]:[];
@@ -34,4 +34,19 @@ export function TodaySheet({title,summary,stops,es,origin,onGo,onSelect,nextStop
 }
 export function MenuRow({icon,label,detail,onClick}:{icon:IconName;label:string;detail?:string;onClick:()=>void}){
   return <button className="simple-menu-row" onClick={onClick}><TravelIcon name={icon}/><span>{label}</span>{detail&&<small>{detail}</small>}<TravelIcon name="chevron"/></button>;
+}
+
+export function NearbySheet({es,collapsed,onToggle,children}:{es:boolean;collapsed:boolean;onToggle:()=>void;children:React.ReactNode}){
+  const start=useRef<number|null>(null);
+  const dragged=useRef(false);
+  return <section className={'simple-page simple-nearby'+(collapsed?' is-collapsed':'')} aria-label={es?'Cerca de mí':'Near Me'}>
+    <button className="nearby-sheet-toggle" aria-expanded={!collapsed} aria-controls="nearby-sheet-content" aria-label={collapsed?(es?'Expandir lugares cercanos':'Expand nearby places'):(es?'Bajar lugares cercanos':'Lower nearby places')}
+      onPointerDown={e=>{start.current=e.clientY;dragged.current=false;e.currentTarget.setPointerCapture(e.pointerId)}}
+      onPointerUp={e=>{const y=start.current;start.current=null;if(y!==null&&Math.abs(e.clientY-y)>20){dragged.current=true;if((e.clientY>y&&!collapsed)||(e.clientY<y&&collapsed))onToggle()}}}
+      onPointerCancel={()=>{start.current=null;dragged.current=false}}
+      onClick={()=>{if(dragged.current){dragged.current=false;return}onToggle()}}>
+      <span className="nearby-drag-handle" aria-hidden="true"/><h2>{es?'Cerca de mí':'Near Me'}</h2><TravelIcon name="chevron"/>
+    </button>
+    <div id="nearby-sheet-content" hidden={collapsed}>{children}</div>
+  </section>;
 }

@@ -126,3 +126,12 @@ The currently deployed app displayed **v0.17.0** in More → About. Preserve its
 ### v0.19.0 design and open data
 
 See [MAP-FIRST-v0.19.0.md](MAP-FIRST-v0.19.0.md) for map-first behavior, source and license rules, offline data refresh, and test procedure. Release readiness requires verifying the actual generated Venice pack and the production preview; a successful UI-only build does not prove the data target was met.
+
+## v0.19.1 iPhone layout and AI Camera (2026-12-16)
+
+Backup: `backup-v0.19.0-before-iphone-camera-2026-12-16` at commit `bb409822e29857d3ccad3834751dc64d5fd96238` (Cloudflare version `84b2ad11`). Work only on `iphone-camera-v0.19.1`; main and the previous release branch are unchanged. Git rollback: check out the backup branch or the exact commit above. Cloudflare rollback: Worker → Deployments → promote `84b2ad11` to 100%.
+
+- Home is the default mapped screen with the itinerary preview. My itinerary shows an expanded sheet; the imported/private itinerary remains accessible from it. Near Me lowers/expands by tap or vertical drag. Header and controls use safe-area insets, no horizontal overflow.
+- Home's 30-minute quick tour uses nearby sights/parks and a conservative straight-line estimate with approximate five-minute visits. Actual route time may differ. The existing curated routes and 260-record Venice pack are preserved.
+- AI Camera accepts a phone photo or gallery image, previews/resizes to JPEG on-device (removing original EXIF), and only uploads when Analyze is pressed. It uses the existing Cloudflare `OPENAI_API_KEY` with the image-capable GPT-4.1 mini Responses API; no new API account or key. User-initiated analysis uses internet and incurs the existing provider's usage charges. It sends a resized photo, optional question, selected city and language; no GPS coordinates. The app does not intentionally retain photos or API responses; OpenAI's own retention policy may apply. Each request is capped and uses `store:false`; an in-memory per-isolate rate limiter is best effort, not an account-level quota. For public access at scale, configure Cloudflare WAF/account rate limiting.
+- Actual camera permission, HEIC decoding, and safe-area rendering on iPhone need on-device verification.

@@ -1,5 +1,6 @@
-export type IconName = 'camera'|'speaker'|'headphones'|'voice'|'search'|'pin'|'calendar'|'clock'|'shuffle'|'history'|'food'|'book'|'chart'|'nature'|'all'|'star'|'left'|'right'|'external'|'spark'|'close'|'more'|'pause'|'play'|'stop'|'loading'|'mic'|'info'|'like'|'moon'|'child'|'map'|'chevron'|'settings'|'download'|'language';
+export type IconName = 'home'|'camera'|'speaker'|'headphones'|'voice'|'search'|'pin'|'calendar'|'clock'|'shuffle'|'history'|'food'|'book'|'chart'|'nature'|'all'|'star'|'left'|'right'|'external'|'spark'|'close'|'more'|'pause'|'play'|'stop'|'loading'|'mic'|'info'|'like'|'moon'|'child'|'map'|'chevron'|'settings'|'download'|'language';
 const paths:Record<IconName,string> = {
+  home:'M3 10l9-7 9 7v11h-6v-7H9v7H3z',
   map:'M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2z M9 3v16 M15 5v16',
   chevron:'M9 5l7 7-7 7',
   settings:'M4 7h16 M4 17h16 M9 4v6 M15 14v6',
