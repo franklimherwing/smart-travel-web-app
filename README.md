@@ -114,3 +114,11 @@ the same source tree. The full local snapshot folder is
 - GPS, routing, automatic nearby narration, datasets, translations, route cache
   algorithms and itinerary persistence implementation remain unchanged.
 - See `UI-v0.17.0-CHANGED-FILES.txt` and `UI-v0.17.0-TESTS.md`.
+
+## Map-first v0.19.0 — backup and rollback (2026-12-16)
+
+The currently deployed app displayed **v0.17.0** in More → About. Preserve its exact source at commit `8d80dd34d30b0d4c3ec67b4248270a9f200c8b86` (Cloudflare deployment `e64accf2`). The branch `backup-v0.17.0-before-map-first-2026-12-16` records the same application code with this rollback note. All upgrade changes belong only on `map-first-v0.19.0`.
+
+- Git: `git checkout 8d80dd34d30b0d4c3ec67b4248270a9f200c8b86` (exact original release), or check out `backup-v0.17.0-before-map-first-2026-12-16`; rebuild and deploy when needed. Do not overwrite or reset main.
+- Cloudflare: Workers & Pages → smart-travel-web-app → Deployments → promote the previous successful version `e64accf2` to 100%; reload and check More → About.
+- For a non-Git copy: restore the untouched backup ZIP into a separate clean folder, build and redeploy. This repository uses Git, so the complete historical source tree is the backup.
