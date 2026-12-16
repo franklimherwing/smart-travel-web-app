@@ -40,6 +40,7 @@ export function GuidedWalk({card,next,position,denied,lang,tripId,landmarks,mark
   const turn=route?.turns.find(t=>t.at>=along-5);
   const distance=turn?Math.max(0,turn.at-along):null;
   const remaining=route?Math.max(0,route.length-along):null;
+  const goalDistance=remaining??(position&&goal?distanceMeters(position,goal):null);
   const min=remaining!==null&&route?.length?Math.max(1,Math.round(route.seconds*(remaining/route.length)/60)):null;
 
   async function load(p:UserPosition,reroute=false){
@@ -135,7 +136,7 @@ export function GuidedWalk({card,next,position,denied,lang,tripId,landmarks,mark
   const playIcon=audio.paused||audio.blocked?'play':'pause';
   const playLabel=playIcon==='play'?l.play:l.pause;
   return <section className="guided-walk simple-walk" role="region" aria-label={lang==='es'?'Caminata guiada':lang==='pt'?'Caminhada guiada':'Guided walk'}>
-    <header className="walk-header"><div className="simple-walk-pill">{arrived&&<span className="simple-arrival-check">✓</span>}<h2>{card.place.name}</h2>{!arrived&&distance!==null&&<span> · {min??Math.max(1,Math.round(distance/80))} min · {(distance/1000).toFixed(1)} km</span>}</div></header>
+    <header className="walk-header"><div className="simple-walk-pill">{arrived&&<span className="simple-arrival-check">✓</span>}<h2>{card.place.name}</h2>{!arrived&&goalDistance!==null&&<span> · {min??Math.max(1,Math.round(goalDistance/80))} min · {(goalDistance/1000).toFixed(1)} km</span>}</div></header>
     {!arrived&&<><Suspense fallback={<p role="status">{l.routing}</p>}><WalkMap position={position?fix(position):null} goal={goal} route={route} bearing={heading} follow={follow} markerStyle={markerStyle}/></Suspense><div className="simple-walk-message" role="status">{turn?instruction(turn,lang):denied?l.permission:problem?l.noroute:loading?l.routing:!exact?l.waiting:l.ready}{distance!==null&&<strong> · {Math.round(distance)} m</strong>}</div></>}
     {arrived&&<div className="walk-story"><p role="status" className="simple-arrival"><span className="simple-arrival-check">✓</span> {l.arrived}</p>{card.photo&&<img src={card.photo} alt={card.place.name} loading="lazy" referrerPolicy="no-referrer"/>}<h3>{l.story}</h3>{(audio.line?.kind==='arrival'&&audio.line.text)?<p aria-live="polite">{audio.line.text}</p>:<p>{card.text.arrivalStory||card.note||l.noStory}</p>}{!!storySources?.length&&<div className="poi-sources">{storySources.map(s=><a key={s.url} href={s.url} target="_blank" rel="noreferrer">{s.label} ↗</a>)}{storyLicense&&<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>}</div>}</div>}
     <footer className="simple-walk-footer">

@@ -46,7 +46,7 @@ export function WalkMap({position,goal,route,bearing,follow,markerStyle}:{positi
     src.setData({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:path}});
     const bounds=new maplibregl.LngLatBounds(path[0],path[0]);
     for(const p of path)bounds.extend(p);
-    m.fitBounds(bounds,{padding:48,maxZoom:17,duration:450});
+    if(route&&!position)m.fitBounds(bounds,{padding:48,maxZoom:17,duration:450});
   },[route,ready,goal,position]);
   useEffect(()=>{
     const m=map.current;if(!m||!position)return;
