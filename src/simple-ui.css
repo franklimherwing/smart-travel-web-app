@@ -342,7 +342,7 @@ body.simple-dark{--soft:#111827;background:#111827}
 @media(max-width:360px){.radius-kids{right:auto;left:16px}}
 .radius-walk-resume{position:absolute;left:16px;right:16px;bottom:calc(var(--bottom) + 78px);z-index:950;min-height:48px;display:flex;align-items:center;gap:8px;justify-content:center;border:1px solid #E5E7EB;border-radius:999px;background:white;color:#0F766E;box-shadow:0 4px 20px #00000014;padding:8px 14px;font-weight:650}
 .radius-walk-resume span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-.simple-walk.walk-hidden{visibility:hidden;pointer-events:none}
+.simple-walk.walk-hidden,.simple-walk.walk-hidden *{visibility:hidden!important;pointer-events:none!important}
 .walk-window-actions{display:flex;gap:8px;width:100%}
 .walk-window-actions button{flex:1;min-height:48px;margin:0}
 .walk-close-confirm{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:12px;box-shadow:var(--shadow)}
