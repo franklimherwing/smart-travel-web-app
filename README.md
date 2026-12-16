@@ -172,3 +172,36 @@ separately. Seven curated Venice features include three-language offline
 stories and source attribution. The original 260-POI Venice OSM bundle is
 unchanged; other cities' full data packs, verified Commons photo coverage,
 full PT UI and pre-recorded audio for every POI are not complete.
+
+## v0.20.1 — Street-level Home & GPS (2026-12-16)
+
+Backup before changes:
+- Production v0.20.0: Cloudflare version `7644b7f2` at commit
+  `0858ea9cba6c8073f28aa69280f428e43c7caf99`.
+- Exact backup branch `v0.20.0-backup`. Full verified ZIP
+  `smart-travel-ai-backup-v0.20.0-2026-12-16.zip` (SHA-256
+  `9c922733472d2a4838d95a403b6f86a5dc674857375fbdcf26a690db4b241729`).
+- Work only on `v0.20.1-street-zoom`. To roll back, promote Cloudflare
+  version 7644b7f2 to 100%, or check out v0.20.0-backup and redeploy.
+  Preserve browser data; no storage key migration is required.
+
+Home and GPS recenter now use Leaflet zoom 17, including the first GPS fix
+and a city-centre fallback when location is denied. Selecting a city or
+tapping Home resets to street zoom. A GPS watch update does not override
+manual pan/zoom. The 4,828.032 m discovery radius remains unchanged:
+the circumference is naturally outside a close-up viewport but is
+visible when zoomed out. No GPS coordinates are stored by the viewport.
+Near Me explicitly requests destination columns from the foot routing
+table and, if a route is missing, tries at most six closest places through
+the rate-limited pedestrian-route service and existing cached routes.
+Other distances remain marked approximate. The Home-screen PWA icon PNG
+sizes are generated at build time from the existing SVG and cached with
+the app. This is not a full offline map/audio release or additional city
+data pack. Existing app content and completion keys remain intact.
+
+Run `node scripts/test-street-zoom.cjs`,
+`node scripts/test-radius-routing.cjs`, and
+`node scripts/test-iphone-camera.mjs`, then build with `npm run build`.
+The browser smoke script `scripts/test-main-screen.cjs` requires Playwright
+and a Chromium executable; actual device GPS and installed PWA should
+also be checked on an iPhone.

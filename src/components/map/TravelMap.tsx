@@ -9,6 +9,7 @@ import { nearestPlaces,pinKind } from '../../data/mapFirst';
 import { distanceKm } from '../../utils/tour';
 import { TravelIcon } from '../TravelIcon';
 import { RADIUS_METRES, insideRadius } from '../../utils/mainScreen';
+import { STREET_ZOOM,streetFocus,type ViewFocusState } from '../../utils/streetViewport';
 const centers=Object.fromEntries(destinations.map(({id,lat,lng})=>[id,{lat,lng}]));
 type LatLng={lat:number;lng:number};
 const ll=(p:LatLng):[number,number]=>[p.lat,p.lng];
@@ -60,12 +61,14 @@ function Pins({places,tour,next,completed,origin,onSelect,es}:{places:POI[];tour
  },[map,revision,places,tour,completed,origin.lat,origin.lng,es]);
  return <>{pins.map(({p,offset})=><Pin key={p.id} poi={p} n={p.id===next?.id?tour.findIndex(q=>q.id===p.id)+1:undefined} done={completed.includes(p.id)} label={!!offset} offset={offset} es={es} onSelect={()=>onSelect(p)}/>)}</>;
 }
-function fitRadius(map:L.Map,p:LatLng){const bounds=L.latLng(p.lat,p.lng).toBounds(RADIUS_METRES*2);map.fitBounds(bounds,{paddingTopLeft:[16,115],paddingBottomRight:[16,86],animate:false,maxZoom:16});}
+function focusStreet(map:L.Map,p:LatLng){map.setView(ll(p),STREET_ZOOM,{animate:false})}
 function MapMotion({origin,focusKey,focused,followGps,position}:{origin:LatLng;focusKey:number;focused:POI|null;followGps:boolean;position:UserPosition|null}){
- const map=useMap(),last=useRef(''),firstGps=useRef(false);
- useEffect(()=>{const key=String(focusKey);if(last.current!==key||!firstGps.current&&followGps&&position){last.current=key;fitRadius(map,origin);if(followGps&&position)firstGps.current=true}},[map,origin.lat,origin.lng,focusKey,followGps,position]);
+ const map=useMap(),last=useRef<ViewFocusState>({key:null,gps:false});
+ useEffect(()=>{const decision=streetFocus(last.current,focusKey,!!(followGps&&position));last.current=decision.state;if(decision.focus)focusStreet(map,origin)},[map,origin.lat,origin.lng,focusKey,followGps,position]);
  useEffect(()=>{if(focused)map.panTo(ll(focused),{animate:true})},[focused,map]);
- useEffect(()=>{const observer=new ResizeObserver(()=>map.invalidateSize({pan:false}));observer.observe(map.getContainer());return()=>observer.disconnect()},[map]);return null;
+ useEffect(()=>{const observer=new ResizeObserver(()=>map.invalidateSize({pan:false}));observer.observe(map.getContainer());return()=>observer.disconnect()},[map]);
+ // Expose the visible zoom for QA without exposing or storing a GPS coordinate.
+ useEffect(()=>{const update=()=>{map.getContainer().dataset.mapZoom=String(map.getZoom())};update();map.on('zoomend',update);return()=>{map.off('zoomend',update)}},[map]);return null;
 }
 function RadiusLabel({origin,es}:{origin:LatLng;es:boolean}){
  // South point on the geodesic circle, not an estimated city label.
@@ -73,10 +76,10 @@ function RadiusLabel({origin,es}:{origin:LatLng;es:boolean}){
  const icon=useMemo(()=>{const el=document.createElement('span');el.textContent=es?'3 millas':'3 miles';return L.divIcon({className:'radius-label',html:el,iconSize:[64,24],iconAnchor:[32,12]})},[es]);
  return <Marker position={ll(south)} icon={icon} interactive={false} keyboard={false} zIndexOffset={500}/>;
 }
-function Recenter({position,center,onRetry,onRecenter,es}:{position:UserPosition|null;center:LatLng;onRetry:()=>void;onRecenter:()=>void;es:boolean}){
- const map=useMap();return <button className="radius-recenter" aria-label={es?'Mi ubicación':'Recenter on me'} onClick={()=>{onRecenter();if(!position)onRetry();fitRadius(map,position??center)}}><TravelIcon name="locate"/></button>
+function Recenter({onRecenter,es}:{onRecenter:()=>void;es:boolean}){
+ return <button className="radius-recenter" aria-label={es?'Mi ubicación':'Recenter on me'} onClick={onRecenter}><TravelIcon name="locate"/></button>
 }
 export function TravelMap({position,extraCenter,focusLocation=false,onSelectPOI,demo,demoFocusKey,focusedPOI,filteredPOIs=[],activeTour=[],nextStop,completed=[],onRecenter=()=>{},darkMode=false,onMarkerCustomize,es=false,onRetry=()=>{},locationError,cityLabel,followGps=true,showControls=true}:{position:UserPosition|null;extraCenter?:LatLng|null;focusLocation?:boolean;onSelectPOI:(p:POI)=>void;demo:Demo;demoFocusKey:number;focusedPOI:POI|null;filteredPOIs?:POI[];activeTour?:POI[];nextStop?:POI;completed?:string[];darkMode?:boolean;markerStyle?:MarkerStyle;onMarkerCustomize?:()=>void;es?:boolean;onRetry?:()=>void;locationError?:string|null;cityLabel?:string;followGps?:boolean;showControls?:boolean;onRecenter?:()=>void;showRoute?:boolean}){
  const center=extraCenter??centers[demo]??centers.venice;const gps=!!position&&(followGps||focusLocation);const origin=gps?position!:center;
- return <MapContainer center={ll(origin)} zoom={12} zoomControl={false} zoomSnap={.25} doubleClickZoom={false} scrollWheelZoom={false} attributionControl className="travel-map"><TileLayer keepBuffer={2} attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>' url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"/><Circle center={ll(origin)} radius={RADIUS_METRES} interactive={false} pathOptions={{color:'#0F766E',weight:2,fill:false,dashArray:'6 6'}}/><RadiusLabel origin={origin} es={es}/><Pins places={filteredPOIs} tour={activeTour} next={nextStop} completed={completed} origin={origin} onSelect={onSelectPOI} es={es}/>{gps&&position&&<><Circle center={ll(position)} radius={Math.min(position.accuracy,3000)} interactive={false} pathOptions={{stroke:false,fillColor:'#0F766E',fillOpacity:.15}}/><LocationMarker at={ll(position)} style="dot" onCustomize={onMarkerCustomize} es={es}/></>}<MapMotion origin={origin} position={position} focusKey={demoFocusKey} focused={focusedPOI} followGps={gps}/>{showControls&&<Recenter position={position} center={center} onRetry={onRetry} onRecenter={onRecenter} es={es}/>} {locationError&&!position&&showControls&&<button className="radius-location-status" onClick={onRetry}>{es?`Ubicación desactivada · ${cityLabel??demo}`:`Location off · showing ${cityLabel??demo}`}</button>}</MapContainer>
+ return <MapContainer center={ll(origin)} zoom={STREET_ZOOM} zoomControl={false} zoomSnap={.25} doubleClickZoom={false} scrollWheelZoom={false} attributionControl className="travel-map"><TileLayer keepBuffer={2} attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>' url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"/><Circle center={ll(origin)} radius={RADIUS_METRES} interactive={false} pathOptions={{color:'#0F766E',weight:2,fill:false,dashArray:'6 6'}}/><RadiusLabel origin={origin} es={es}/><Pins places={filteredPOIs} tour={activeTour} next={nextStop} completed={completed} origin={origin} onSelect={onSelectPOI} es={es}/>{gps&&position&&<><Circle center={ll(position)} radius={Math.min(position.accuracy,3000)} interactive={false} pathOptions={{stroke:false,fillColor:'#0F766E',fillOpacity:.15}}/><LocationMarker at={ll(position)} style="dot" onCustomize={onMarkerCustomize} es={es}/></>}<MapMotion origin={origin} position={position} focusKey={demoFocusKey} focused={focusedPOI} followGps={gps}/>{showControls&&<Recenter onRecenter={onRecenter} es={es}/>} {locationError&&!position&&showControls&&<button className="radius-location-status" onClick={onRetry}>{es?`Ubicación desactivada · ${cityLabel??demo}`:`Location off · showing ${cityLabel??demo}`}</button>}</MapContainer>
 }

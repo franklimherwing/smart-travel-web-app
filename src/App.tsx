@@ -92,6 +92,13 @@ export default function App() {
   const [cityPickerOpen, setCityPickerOpen] = useState(false);
   const [focusLocation, setFocusLocation] = useState(false);
   const [demoFocusKey, setDemoFocusKey] = useState(0);
+  const pendingLocationFocus=useRef(false);
+  useEffect(()=>{if(position&&pendingLocationFocus.current){pendingLocationFocus.current=false;setViewedCity(null);setViewedPlace(null);setFocusLocation(true);setDemoFocusKey(k=>k+1)}},[position]);
+  const recenterOnMe=()=>{
+    if(position){pendingLocationFocus.current=false;setViewedCity(null);setViewedPlace(null);setFocusLocation(true)}
+    else{pendingLocationFocus.current=true;retry()}
+    setDemoFocusKey(k=>k+1);
+  };
   const [dismissedNearbyId, setDismissedNearbyId] = useState<string | null>(null);
   const [audioMode, setAudioMode] = useState(false);
   const [speechState, setSpeechState] = useState({active:false,paused:false,loading:false});
@@ -198,7 +205,7 @@ export default function App() {
   }, [nearby.enabled, showItinerary, placeWalk, audioMode, nearbyPOI, autoNarratedId, language, viewedCity, viewedPlace]);
 
   const openDemo = (nextDemo: Demo | null, extra:SavedPlace|null=null) => {
-    setFocusLocation(nextDemo === null && !extra);setViewedPlace(extra);
+    pendingLocationFocus.current=false;setFocusLocation(nextDemo === null && !extra);setViewedPlace(extra);
     nearby.stop(); stopNaturalNarration(); tourIndexRef.current = -1; setTourIndex(-1); setActiveTour([]); localStorage.removeItem('smarttravel-active-tour');
     setTourMinutes(30);setViewedCity(nextDemo); setMapFilter(mapCategories); setSelectedPOI(null); setShowChat(false); setShowTour(false);  setShowCamera(false); setDemoFocusKey(k => k + 1);
   };
@@ -232,14 +239,14 @@ export default function App() {
     if(!poi)return;
     stopNaturalNarration();primeWalkAudio();setPlaceWalk({card:landmarkCard(poi,walkLang),place:poi});
   };
-  const changeTab=(next:Tab)=>{if(selectedPOI)stopNaturalNarration();setSelectedPOI(null);setShowChat(false);setShowTour(false);setShowCamera(false);setShowPractical(false);setShowGpsSettings(false);setShowItinerary(false);setTab(next);setMapMode('all');if(next==='more')setMorePage('menu')};
+  const changeTab=(next:Tab)=>{if(selectedPOI)stopNaturalNarration();setSelectedPOI(null);setShowChat(false);setShowTour(false);setShowCamera(false);setShowPractical(false);setShowGpsSettings(false);setShowItinerary(false);setTab(next);setMapMode('all');if(next==='map')setDemoFocusKey(k=>k+1);if(next==='more')setMorePage('menu')};
   const openItinerary=(lang?:string)=>{setItineraryLanguage(lang??null);stopNaturalNarration();setShowItinerary(true)};
   const toggleNearby=()=>{if(nearby.enabled)nearby.stop();else{setViewedCity(null);setViewedPlace(null);setFocusLocation(true);nearby.start()}};
   useEffect(()=>{document.body.classList.toggle('simple-dark',darkMode);return()=>document.body.classList.remove('simple-dark')},[darkMode]);
   const mainPanel=!!(selectedPOI||showChat||showTour||showCamera||showPractical||showGpsSettings||showItinerary||placeWalk);
   return <main className={'app-shell simple-shell map-first-shell radius-shell tab-'+tab+(darkMode?' theme-dark':'')}>
-    <TravelMap extraCenter={viewedPlace} focusLocation={focusLocation} position={position} onSelectPOI={p=>{setSelectedPOI(p);setTab('map')}} demo={demo} demoFocusKey={demoFocusKey} focusedPOI={selectedPOI} filteredPOIs={activePOIs} activeTour={displayStops} nextStop={nextStop} completed={completed} es={es} locationError={error} cityLabel={destinationName.split(',')[0]} onRetry={retry} followGps={!viewedCity&&!viewedPlace} showControls={!mainPanel&&tab==='map'} onRecenter={()=>{setViewedCity(null);setViewedPlace(null);setFocusLocation(true);setDemoFocusKey(k=>k+1)}}/>
-    <header className="simple-top radius-header"><div className="radius-brand"><h1>Smart Travel AI</h1><p>by Franklim D Herwing · v0.20.0</p></div><div className="simple-toggle simple-language" role="group" aria-label={t(language,'guideLanguage')}><button lang="en" aria-label="English" aria-pressed={language==='en'} onClick={()=>switchLanguage('en')}>EN</button><button lang="es" aria-label="Español" aria-pressed={es} onClick={()=>switchLanguage('es')}>ES</button></div></header>
+    <TravelMap extraCenter={viewedPlace} focusLocation={focusLocation} position={position} onSelectPOI={p=>{setSelectedPOI(p);setTab('map')}} demo={demo} demoFocusKey={demoFocusKey} focusedPOI={selectedPOI} filteredPOIs={activePOIs} activeTour={displayStops} nextStop={nextStop} completed={completed} es={es} locationError={error} cityLabel={destinationName.split(',')[0]} onRetry={recenterOnMe} followGps={!viewedCity&&!viewedPlace} showControls={!mainPanel&&tab==='map'} onRecenter={recenterOnMe}/>
+    <header className="simple-top radius-header"><div className="radius-brand"><h1>Smart Travel AI</h1><p>by Franklim D Herwing · v0.20.1</p></div><div className="simple-toggle simple-language" role="group" aria-label={t(language,'guideLanguage')}><button lang="en" aria-label="English" aria-pressed={language==='en'} onClick={()=>switchLanguage('en')}>EN</button><button lang="es" aria-label="Español" aria-pressed={es} onClick={()=>switchLanguage('es')}>ES</button></div></header>
     <button className="radius-city-pill" onClick={()=>setCityPickerOpen(true)} aria-label={es?'Cambiar ciudad':'Change city'}>{headerName.split(',')[0]}{headerName.includes(',')&&<>, <span>{headerName.split(',').slice(1).join(',').trim()}</span></>}</button>
     <TabBar tab={tab} es={es} onChange={changeTab}/>
     <DestinationPicker open={cityPickerOpen} onClose={()=>setCityPickerOpen(false)} language={language} current={currentCity} preferred={pinnedNext?.id??nextCity} saved={savedPlaces} guidePlaces={allPOIs} onChoose={id=>{chooseDestination(id);setTab('map')}} onAdd={addDestination}/>
@@ -272,7 +279,7 @@ export default function App() {
       </div>
     </section>}
 
-      <MapFilters value={mapMode} change={setMapMode} es={es}/><p className="simple-note">{es?'Dentro de 3 millas · ~ = distancia estimada':'Within 3 miles · ~ = estimated distance'}{metricsFailed?(es?' · Rutas no disponibles':' · Routes unavailable'):''}</p>
+      <MapFilters value={mapMode} change={setMapMode} es={es}/><p className="simple-note">{es?'Dentro de 3 millas · ~ = distancia estimada':'Within 3 miles · ~ = estimated distance'}{metricsFailed?(es?' · Algunas rutas no disponibles':' · Some routes unavailable'):''}</p>
       <div className="radius-list">{sortedNearby.map(p=><RadiusPlaceRow key={p.id} place={p} es={es} origin={distanceOrigin} metric={metrics[p.id]} onSelect={()=>setSelectedPOI(p)} onGo={()=>startWalk(p)}/>)}</div>{!filteredPOIs.length&&<p>{es?'No hay lugares en esta categoría.':'No places in this category.'}</p>}
     </MobileSheet>}
     {!mainPanel&&tab==='more'&&<MobileSheet title={morePage==='menu'?(es?'Más':'More'):morePage==='language'?(es?'Idioma':'Language'):morePage==='settings'?(es?'Configuración':'Settings'):morePage==='offline'?(es?'Paquete sin conexión':'Offline city pack'):(es?'Acerca de / versión':'About / version')} es={es} onClose={()=>changeTab('map')}>
@@ -293,7 +300,7 @@ export default function App() {
       </div>}
       {morePage==='language'&&<div className="simple-menu"><MenuRow icon="language" label="English" detail={language==='en'?'✓':undefined} onClick={()=>switchLanguage('en')}/><MenuRow icon="language" label="Español" detail={es?'✓':undefined} onClick={()=>switchLanguage('es')}/><MenuRow icon="language" label="Português" detail={language==='pt'?'✓':undefined} onClick={()=>switchLanguage('pt')}/></div>}
       {morePage==='offline'&&<><OfflineStatus language={language}/><button className="simple-secondary" onClick={()=>openItinerary()}>{es?'Descargar rutas del itinerario':'Download itinerary routes'}</button></>}
-      {morePage==='about'&&<div className="simple-about"><h3>Smart Travel AI</h3><p>by Franklim D Herwing</p><p className="simple-note">v0.20.0</p><p className="simple-note">{es?'Paquete Venecia':'Venice pack'}: {venicePackInfo.count} {es?'lugares adicionales':'additional places'} · {venicePackInfo.photos} {es?'fotos':'photos'}</p><p className="simple-note">{venicePackInfo.generatedAt??(es?'Solo guía incluida':'Bundled guide only')}</p><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors · ODbL</a><p><a href="https://creativecommons.org/licenses/by-sa/4.0/">Wikipedia · CC BY-SA 4.0</a></p><p>{es?'Las rutas se calculan con OpenStreetMap.':'Pedestrian routes use OpenStreetMap data.'}</p></div>}
+      {morePage==='about'&&<div className="simple-about"><h3>Smart Travel AI</h3><p>by Franklim D Herwing</p><p className="simple-note">v0.20.1</p><p className="simple-note">{es?'Paquete Venecia':'Venice pack'}: {venicePackInfo.count} {es?'lugares adicionales':'additional places'} · {venicePackInfo.photos} {es?'fotos':'photos'}</p><p className="simple-note">{venicePackInfo.generatedAt??(es?'Solo guía incluida':'Bundled guide only')}</p><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors · ODbL</a><p><a href="https://creativecommons.org/licenses/by-sa/4.0/">Wikipedia · CC BY-SA 4.0</a></p><p>{es?'Las rutas se calculan con OpenStreetMap.':'Pedestrian routes use OpenStreetMap data.'}</p></div>}
       {morePage==='settings'&&<div className="simple-menu">
         <MenuRow icon="pin" label={es?'Mi ubicación':'My location'} onClick={()=>{openDemo(null);setTab('map')}}/>
         <MenuRow icon="pin" label={es?'Alertas GPS':'GPS alerts'} onClick={()=>setShowGpsSettings(true)}/>

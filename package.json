@@ -1,14 +1,14 @@
 {
   "name": "smart-travel-web-app",
   "private": true,
-  "version": "0.20.0",
+  "version": "0.20.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "data:refresh": "node scripts/refresh-venice.mjs",
-    "prebuild": "node scripts/refresh-venice.mjs --build",
+    "prebuild": "node scripts/write-icons.mjs && node scripts/refresh-venice.mjs --build",
     "postbuild": "node scripts/write-precache.mjs"
   },
   "dependencies": {
