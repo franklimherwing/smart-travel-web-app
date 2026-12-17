@@ -455,3 +455,12 @@ body.simple-dark{--soft:#111827;background:#111827}
 .walk-gps-marker .gps-marker-glyph{position:relative;z-index:1}
 @media(max-height:700px){.walk-stop-pill{top:calc(155px + env(safe-area-inset-top,0px))}.walk-treasure-banner{top:calc(190px + env(safe-area-inset-top,0px))}.walk-map-controls{bottom:200px}.walk-c-sheet{max-height:55%}}
 .treasure-vector-attribution{position:absolute;bottom:12px;left:0;z-index:800;background:#fff;color:#6B7280;font-size:9px;padding:0 3px;pointer-events:none}
+/* Native Leaflet map pane establishes its own stacking context. Hide only
+   raster tiles once real treasure vectors are ready, leaving pins clickable. */
+.leaflet-container:has(.treasure-vector-base.ready) .leaflet-tile-pane{opacity:0!important}
+.walk-minimized-bar{position:fixed;left:max(12px,calc((100vw - 480px)/2 + 12px));right:max(72px,calc((100vw - 480px)/2 + 72px));bottom:calc(144px + env(safe-area-inset-bottom,0px))}
+.walk-map-controls{top:calc(255px + env(safe-area-inset-top,0px));bottom:auto}
+.walk-v0240 .maplibregl-ctrl-bottom-right{bottom:260px}
+.walk-v0240 .maplibregl-ctrl-attrib-inner{font-size:9px}
+@media(max-height:700px){.walk-map-controls{top:calc(205px + env(safe-area-inset-top,0px));bottom:auto}}
+.walk-c-sheet .walk-arrival-story strong{color:#0F766E}

@@ -3,9 +3,14 @@ import {getSound,subscribeSound,unlockSound} from '../../utils/sound';
 import type { Lang } from '../../utils/dayCards';
 export type Line={kind:'turn'|'journey'|'arrival';text:string;file?:string;language?:Lang;title?:string;locale?:string;slow?:boolean};
 let mediaPlayer:HTMLAudioElement|null=null;
+export const readyText='Your walking guide is ready. Follow the route on your map.';
 export function primeWalkAudio(language:Lang='en',speak=false){
   unlockSound();
-  if(speak&&getSound().mode!=='mute'&&window.speechSynthesis){
+  const native=window.speechSynthesis?.getVoices().some(v=>v.lang.toLowerCase().startsWith(language));
+  if(speak&&language==='en'&&!native&&getSound().mode!=='mute'){
+    const a=mediaPlayer??new Audio();mediaPlayer=a;a.src='/audio/guide-ready.mp3';a.volume=getSound().volume;void a.play().catch(()=>{});
+  }
+  if(speak&&(language!=='en'||native)&&getSound().mode!=='mute'&&window.speechSynthesis){
     const primer=new SpeechSynthesisUtterance({en:'Your guide is ready.',es:'Tu guía está lista.',pt:'O seu guia está pronto.'}[language]);
     primer.lang=locale[language];primer.volume=getSound().volume;
     window.speechSynthesis.resume();window.speechSynthesis.speak(primer);
@@ -40,7 +45,7 @@ export function useWalkAudio(language:Lang,title:string){
     if(speech.current){window.speechSynthesis?.cancel();speech.current=null}
   }
   function stop(){
-    clean();queue.current=[];current.current=null;setPlaying(false);setBlocked(false);setLine(null);setPaused(false);isPaused.current=false;
+    mediaPlayer?.pause();clean();queue.current=[];current.current=null;setPlaying(false);setBlocked(false);setLine(null);setPaused(false);isPaused.current=false;
   }
   function play(x:Line,from=0){
     chunk.current=from;
@@ -55,14 +60,14 @@ export function useWalkAudio(language:Lang,title:string){
       if(chunk.current>=parts.length){done();return}
       const voiceLanguage=x.language??language;
       const u=new SpeechSynthesisUtterance(parts[chunk.current]);u.lang=x.locale??locale[voiceLanguage];u.rate=x.slow?.65:(x.kind==='turn'?1.06:.92)*rateRef.current;
-      const voice=window.speechSynthesis.getVoices().find(v=>v.localService&&v.lang.toLowerCase().startsWith((x.locale??voiceLanguage).split("-")[0].toLowerCase()));
+      const matches=window.speechSynthesis.getVoices().filter(v=>v.lang.toLowerCase().startsWith((x.locale??voiceLanguage).split('-')[0].toLowerCase()));const voice=matches.find(v=>v.localService)??matches[0];
       if(voice)u.voice=voice;u.volume=getSound().volume;
       speech.current=u;u.onstart=()=>clearTimeout(startTimer.current);startTimer.current=setTimeout(()=>{if(started===token.current){window.speechSynthesis.cancel();failed()}},8500);u.onend=()=>{if(started===token.current){chunk.current++;speak()}};u.onerror=failed;window.speechSynthesis.resume();window.speechSynthesis.speak(u);
     }
     if(x.file){
       const a=mediaPlayer??new Audio();mediaPlayer=a;audio.current=a;a.src=x.file;a.volume=getSound().volume;a.playbackRate=rateRef.current;
       a.onended=done;a.onerror=()=>{if(started!==token.current)return;audio.current=null;speak()};
-      void a.play().catch(()=>{if(started===token.current&&audio.current===a){if(a.error){audio.current=null;speak()}else failed()}});
+      void a.play().catch(()=>{if(started===token.current&&audio.current===a){audio.current=null;speak()}});
     }else speak();
   }
   function announce(x:Line){
@@ -102,7 +107,7 @@ export function useWalkAudio(language:Lang,title:string){
     clean();current.current=null;setLine(null);setPlaying(false);setBlocked(false);
   }
   function repeat(){unlockSound();if(current.current)play(current.current)}
-  useEffect(()=>subscribeSound(()=>{const s=getSound();if(audio.current)audio.current.volume=s.volume;if(speech.current)speech.current.volume=s.volume;if(s.mode==="mute"){clean();isPaused.current=true;setPaused(true);setPlaying(false)}}),[]);
+  useEffect(()=>subscribeSound(()=>{const s=getSound();if(audio.current)audio.current.volume=s.volume;if(speech.current)speech.current.volume=s.volume;if(s.mode==="mute"){mediaPlayer?.pause();clean();isPaused.current=true;setPaused(true);setPlaying(false)}}),[]);
   useEffect(()=>{const resume=()=>{if(!document.hidden&&getSound().mode!=="mute"&&!isPaused.current){unlockSound();window.speechSynthesis?.resume()}};document.addEventListener("visibilitychange",resume);return()=>document.removeEventListener("visibilitychange",resume)},[]);
   useEffect(()=>{
     const ms=navigator.mediaSession;

@@ -10,7 +10,7 @@ export function formatDistance(m:number,lang:string,spoken=false,override?:Units
  const unit=override??units(lang), n=Math.max(0,m);
  if(unit==='mi'){
   if(n<160.9344)return Math.round(n/0.3048)+' '+(spoken?lang==='es'?'pies':lang==='pt'?'pés':'feet':'ft');
-  return (n/1609.344).toFixed(n<1609.344?2:1)+' '+(spoken?lang==='en'?'miles':'milhas':'mi');
+  return (n/1609.344).toFixed(n<1609.344?2:1)+' '+(spoken?lang==='en'?'miles':lang==='es'?'millas':'milhas':'mi');
  }
  if(n<1000)return Math.round(n)+' '+(spoken?lang==='en'?'meters':'metros':'m');
  return (n/1000).toFixed(1)+' '+(spoken?lang==='en'?'kilometers':lang==='es'?'kilómetros':'quilómetros':'km');

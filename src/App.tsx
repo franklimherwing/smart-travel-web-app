@@ -1,3 +1,4 @@
+import {recordedGuide} from './data/guideAudio';
 import {formatDistance,useUnits,setUnits} from './utils/units';
 import {unlockSound} from './utils/sound';
 import {TourPassport,readStamps,saveStamp} from './components/TourPassport';
@@ -60,7 +61,7 @@ function landmarkCard(poi:POI,language:Lang,kids=false):DayCard{
   const mission={en:'Explorer mission: find a detail described in this guide. Can you tell someone what you noticed?',es:'Misión: encuentra un detalle de esta guía. ¿Puedes contarle a alguien lo que viste?',pt:'Missão: encontre um detalhe deste guia. Você consegue contar a alguém o que viu?'}[language];
   const bounded=fullStory.split(/\s+/).slice(0,kids?150:300).join(' ');const story=kids?bounded+' '+mission:bounded;
   return {id:poi.id,place:{name,address:name,coordinates:{latitude:poi.lat,longitude:poi.lng}},time:'',scheduled:null,meal:'',kind:'sight',booked:false,price:null,
-    text:{arrivalStory:story,journeyFacts:[note],facts:kids?facts.slice(0,1):facts},
+    text:{arrivalStory:story,journeyFacts:[note],facts:kids?facts.slice(0,1):facts,audio:language==='en'&&!kids?{arrival:recordedGuide(story)}:undefined},
     photo:poi.imageUrl??null,note,oldIds:[]};
 }
 

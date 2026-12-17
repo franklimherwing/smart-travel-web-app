@@ -233,5 +233,7 @@ Limitations: Kids skin styles real OSM tiles and actual landmark pins; it is not
 - Git: checkout the backup branch or the commit above; deploy that exact snapshot. Do not overwrite main.
 - ZIP: retain the backup intact; unpack into a new folder, install dependencies, build and redeploy.
 - Cloudflare Workers & Pages → smart-travel-web-app → Deployments: redeploy the previous successful version (2ecb51f2).
-- The public display version intentionally remains v0.24.0; internal asset cache revision is go1.
+- The public display version intentionally remains v0.24.0; internal asset cache revision is go2.
 - Map and routes use free OSM/OpenFreeMap/MapLibre sources. The vector map needs its source available; an offline/cached basic map is the fallback. Device output routing, silent mode and locked-screen speech depend on iOS; do not infer playback success from UI alone.
+
+English prerecorded fallback: offline-generated guide-ready prompt and eight source-attributed existing stories (Venice and Vienna), included in the offline download. Other places and ES/PT rely on device speech; no paid speech API. Rebuild recordings with node scripts/write-guide-audio.mjs and FFmpeg with libflite.
