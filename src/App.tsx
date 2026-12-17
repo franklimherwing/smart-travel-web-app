@@ -359,6 +359,6 @@ export default function App() {
     </Suspense>,document.body)}
     <AnimatePresence>{showChat && <GuideChat language={language} initialPrompt={chatPrompt} kidMode={kidMode} context={{destination:destinationName,poiName:selectedPOI?.name,poiSummary:selectedPOI?.longDescription,latitude:position?.lat,longitude:position?.lng,language}} onClose={()=>{setShowChat(false);setChatPrompt('')}} />}</AnimatePresence>
     {(recap||showPassport)&&<TourPassport lang={walkLang} stops={recap?.stops??[]} routes={recap?.routes??[]} visited={recap?.visited??[]} passport={passport} onClose={()=>{setRecap(null);setShowPassport(false)}}/>}
-    <AnimatePresence>{showTour && <MainTourSheet places={activePOIs} origin={distanceOrigin} cityOrigin={cityOrigin} es={es} lang={walkLang} onClose={()=>setShowTour(false)} onStart={startRoutedTour}/>}</AnimatePresence>
+    {showTour && <MainTourSheet places={activePOIs} origin={distanceOrigin} cityOrigin={cityOrigin} es={es} lang={walkLang} onClose={()=>setShowTour(false)} onStart={startRoutedTour}/>}
   </main>;
 }

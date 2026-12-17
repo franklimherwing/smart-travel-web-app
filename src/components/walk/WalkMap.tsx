@@ -15,6 +15,7 @@ export function WalkMap({position,goal,route,bearing,follow,markerStyle}:{positi
   const [ready,setReady]=useState(false),[failed,setFailed]=useState(false);
   useEffect(()=>{
     if(!node.current||failed)return;
+    setReady(false);
     let m:MapLibreMap;
     try {
       m=new maplibregl.Map({container:node.current,center:coord(goal),zoom:15,attributionControl:false,style:{
@@ -38,7 +39,7 @@ export function WalkMap({position,goal,route,bearing,follow,markerStyle}:{positi
       setReady(true);
     });
     return()=>{clearTimeout(fallback);resize.disconnect();marker.current=null;map.current=null;m.remove()};
-  },[goal,failed]);
+  },[goal.latitude,goal.longitude,failed]);
   useEffect(()=>{
     const m=map.current,src=m?.getSource<GeoJSONSource>('walk');
     if(!ready||!src||!m)return;
@@ -49,7 +50,7 @@ export function WalkMap({position,goal,route,bearing,follow,markerStyle}:{positi
     const bounds=new maplibregl.LngLatBounds(path[0],path[0]);
     for(const p of path)bounds.extend(p);
     if(route&&!position)m.fitBounds(bounds,{padding:48,maxZoom:17,duration:450});
-  },[route,ready,goal,position]);
+  },[route,ready,goal.latitude,goal.longitude,position]);
   useEffect(()=>{
     const m=map.current;if(!m||!position)return;
     if(!marker.current){
@@ -61,10 +62,14 @@ export function WalkMap({position,goal,route,bearing,follow,markerStyle}:{positi
   },[position,bearing,follow,ready,markerStyle]);
   useEffect(()=>{
     const m=map.current;if(!m||!ready)return;
-    m.setPaintProperty('pale','background-color',kids?'#fff1cf':'#F3F4F6');
-    m.setPaintProperty('walk-line','line-width',kids?8:5);
-    m.setPaintProperty('walk-line','line-dasharray',kids?[.1,1.8]:[1,0]);
+    const paint=()=>{try{if(!m.getLayer('walk-line'))return;
+      m.setPaintProperty('pale','background-color',kids?'#fff1cf':'#F3F4F6');
+      m.setPaintProperty('walk-line','line-width',kids?8:5);
+      m.setPaintProperty('walk-line','line-dasharray',kids?[.1,1.8]:[1,0]);
+    }catch{/* Style is still loading; retain current rendering until idle. */}};
+    if(m.isStyleLoaded())paint();else m.once('idle',paint);
     const pin=destination.current?.getElement();if(pin){pin.className='walk-destination'+(kids?' treasure-star':'');pin.textContent=kids?'★':'●';}
+    return()=>{m.off('idle',paint)};
   },[kids,ready]);
   return <div className={"walk-map-shell"+(kids?' kids-map':'')} data-renderer={failed?'leaflet':'maplibre'}>
     {failed?<FallbackMap position={position} goal={goal} route={route} follow={follow} markerStyle={markerStyle}/>:<div ref={node} className="walk-map" aria-label="Walking route map"/>}
