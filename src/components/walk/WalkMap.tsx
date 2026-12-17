@@ -68,7 +68,7 @@ export function WalkMap({position,goal,route,bearing,follow,markerStyle}:{positi
       m.setPaintProperty('walk-line','line-dasharray',kids?[.1,1.8]:[1,0]);
     }catch{/* Style is still loading; retain current rendering until idle. */}};
     if(m.isStyleLoaded())paint();else m.once('idle',paint);
-    const pin=destination.current?.getElement();if(pin){pin.className='walk-destination'+(kids?' treasure-star':'');pin.textContent=kids?'★':'●';}
+    const pin=destination.current?.getElement();if(pin){pin.classList.toggle('treasure-star',kids);pin.textContent=kids?'★':'●';}
     return()=>{m.off('idle',paint)};
   },[kids,ready]);
   return <div className={"walk-map-shell"+(kids?' kids-map':'')} data-renderer={failed?'leaflet':'maplibre'}>
