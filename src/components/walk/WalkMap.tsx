@@ -23,14 +23,14 @@ export function WalkMap({position,goal,route,bearing,follow,markerStyle,name,rec
       m=new maplibregl.Map({container:node.current,center:coord(goal),zoom:15,attributionControl:false,style:vectorStyle(kids)});
     }catch{setFailed(true);return}
     map.current=m;
-    m.addControl(new maplibregl.AttributionControl({compact:true}),'bottom-right');
+    
     const pin=document.createElement('span');pin.className='walk-destination';const symbol=document.createElement('span');symbol.className='destination-symbol';symbol.textContent='●';const label=document.createElement('span');label.className='destination-label';label.textContent=name;pin.append(symbol,label);destination.current=new maplibregl.Marker({element:pin}).setLngLat(coord(goal)).addTo(m);
     let rendered=false;
     const fallback=setTimeout(()=>{if(!rendered)setFailed(true)},12000);
     const resize=new ResizeObserver(()=>m.resize());resize.observe(node.current);
     const glFailure=()=>setFailed(true);
     m.on('webglcontextlost',glFailure);
-    m.on('idle',()=>{if(m.isSourceLoaded('osm')&&m.querySourceFeatures('osm',{sourceLayer:'transportation'}).length>0){rendered=true;clearTimeout(fallback)}});
+    const labelSide=()=>{const x=m.project(coord(goal)).x;pin.classList.toggle('label-left',x>m.getContainer().clientWidth*.62);pin.classList.toggle('label-right',x<m.getContainer().clientWidth*.22)};m.on('move',labelSide);m.on('idle',()=>{labelSide();if(m.isSourceLoaded('osm')&&m.querySourceFeatures('osm',{sourceLayer:'transportation'}).length>0){rendered=true;clearTimeout(fallback)}});
     m.on('style.load',()=>{
       addTrees(m);
       m.addSource('walk',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
@@ -73,7 +73,7 @@ export function WalkMap({position,goal,route,bearing,follow,markerStyle,name,rec
   },[kids,ready]);
   return <div className={"walk-map-shell"+(kids?' kids-map':'')} data-renderer={failed?'leaflet':'maplibre'}>
     {failed?<FallbackMap position={position} goal={goal} route={route} follow={follow} markerStyle={markerStyle} name={name} recenterKey={recenterKey}/>:<div ref={node} className="walk-map" aria-label="Walking route map"/>}
-    <a className="walk-fix-map" href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener noreferrer">Fix the map</a>
+    <div className="walk-attribution"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a>{!failed&&<> · <a href="https://openfreemap.org/" target="_blank" rel="noreferrer">OpenFreeMap</a> · OpenMapTiles</>}</div><a className="walk-fix-map" href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener noreferrer">Fix the map</a>
   </div>;
 }
 

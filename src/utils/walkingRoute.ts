@@ -52,7 +52,7 @@ export async function fetchWalk(id:string,start:Coord,end:Coord,signal:AbortSign
 }
 export function snapToRoute(route:WalkRoute, point:Coord) {
   const latScale=111195, lngScale=latScale*Math.max(.01,Math.cos(point.latitude*Math.PI/180));
-  let best=Infinity,along=0,traversed=0;
+  let best=Infinity,along=0,traversed=0,bearing:number|null=null;
   for(let i=1;i<route.path.length;i++){
     const a=route.path[i-1],b=route.path[i];
     const ax=(a.longitude-point.longitude)*lngScale,ay=(a.latitude-point.latitude)*latScale;
@@ -60,11 +60,14 @@ export function snapToRoute(route:WalkRoute, point:Coord) {
     const n=dx*dx+dy*dy;
     const u=n>0?Math.max(0,Math.min(1,-(ax*dx+ay*dy)/n)):0;
     const d=Math.hypot(ax+u*dx,ay+u*dy),length=Math.sqrt(n);
-    if(d<best){best=d;along=traversed+u*length}
+    if(d<best){best=d;along=traversed+u*length;bearing=length>0?(Math.atan2(dx,dy)*180/Math.PI+360)%360:null}
     traversed+=length;
   }
-  return {off:best,at:traversed?along*route.length/traversed:0};
+  return {off:best,at:traversed?along*route.length/traversed:0,bearing};
 }
 export function turnStage(distance:number):20|80|0{
   return distance>=-5&&distance<=20?20:distance>20&&distance<=80?80:0;
 }
+
+export function headingMatches(heading:number|null,routeBearing:number|null){return heading!==null&&routeBearing!==null&&Math.abs((heading-routeBearing+540)%360-180)<=70}
+export function arrivalWithin60m(point:{lat:number;lng:number;accuracy:number;timestamp:number},goal:Coord,now=Date.now()){return point.accuracy<=35&&now-point.timestamp<25000&&distanceMeters(point,goal)<=60}

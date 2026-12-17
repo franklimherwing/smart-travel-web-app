@@ -9,8 +9,8 @@ export function vectorStyle(kids:boolean):StyleSpecification{
   {id:'water',type:'fill',source:'osm','source-layer':'water',paint:{'fill-color':kids?'#9ddce4':'#cbdfe8'}},
   {id:'waterway',type:'line',source:'osm','source-layer':'waterway',paint:{'line-color':kids?'#9ddce4':'#cbdfe8','line-width':2}},
   {id:'buildings',type:'fill',source:'osm','source-layer':'building',minzoom:13,paint:{'fill-color':kids?'#e7b891':'#e4e3de','fill-outline-color':kids?'#c28b65':'#d9d8d1'}},
-  {id:'roads-edge',type:'line',source:'osm','source-layer':'transportation',filter:['!=',['get','class'],'rail'],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':edge,'line-width':['interpolate',['linear'],['zoom'],10,1,14,kids?6:3,18,kids?19:12,20,30]}},
-  {id:'roads',type:'line',source:'osm','source-layer':'transportation',filter:['!=',['get','class'],'rail'],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':road,'line-width':['interpolate',['linear'],['zoom'],10,.5,14,kids?4:2,18,kids?16:10,20,26]}},
+  {id:'roads-edge',type:'line',source:'osm','source-layer':'transportation',filter:['!', ['in',['get','class'],['literal',['rail','ferry','aerialway']]]],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':edge,'line-width':['interpolate',['linear'],['zoom'],10,1,14,kids?6:3,18,kids?19:12,20,30]}},
+  {id:'roads',type:'line',source:'osm','source-layer':'transportation',filter:['!', ['in',['get','class'],['literal',['rail','ferry','aerialway']]]],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':road,'line-width':['interpolate',['linear'],['zoom'],10,.5,14,kids?4:2,18,kids?16:10,20,26]}},
   {id:'trees',type:'symbol',source:'osm','source-layer':'park',minzoom:13,layout:{'icon-image':'treasure-tree','icon-size':.65,'icon-allow-overlap':false,visibility:kids?'visible':'none'}}
  ]};
 }

@@ -464,3 +464,17 @@ body.simple-dark{--soft:#111827;background:#111827}
 .walk-v0240 .maplibregl-ctrl-attrib-inner{font-size:9px}
 @media(max-height:700px){.walk-map-controls{top:calc(205px + env(safe-area-inset-top,0px));bottom:auto}}
 .walk-c-sheet .walk-arrival-story strong{color:#0F766E}
+.walk-b-card h2{font-weight:750}
+.walk-c-sheet{max-height:49%;grid-template-rows:auto auto minmax(0,1fr) auto;overflow:hidden}
+.walk-c-sheet.expanded{max-height:49%}
+.walk-sheet-content{min-height:0;overflow:auto;overscroll-behavior:contain}
+.walk-sheet-actions{display:grid;gap:7px;background:white}
+.walk-sheet-content:empty{display:none}
+.walk-c-sheet:has(.walk-sheet-content:empty){grid-template-rows:auto auto auto}
+.walk-attribution{position:absolute;z-index:10;bottom:calc(max(0px,var(--sheet-height,200px) - 25px));left:0;padding:2px 4px;background:#fff;color:#6b7280;font-size:9px;white-space:nowrap;line-height:1.2}
+.walk-attribution a{color:inherit}
+.walk-map-controls{top:auto;bottom:calc(var(--sheet-height, 200px) + 10px);max-height:calc(100% - var(--sheet-height, 200px) - 145px)}
+.walk-map-controls .sound-popover{bottom:auto;top:0}
+.walk-destination.label-left .destination-label{transform:translateX(calc(-50% - 13px))}
+.walk-destination.label-right .destination-label{transform:translateX(calc(50% + 13px))}
+.walk-c-sheet .guide-transcript{max-height:unset}
