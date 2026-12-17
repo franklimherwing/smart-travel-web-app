@@ -1,3 +1,4 @@
+import {formatDistance} from '../../utils/units';
 import {safeFacts,tr} from '../../utils/familyGuide';
 import type {Lang} from '../../utils/dayCards';
 import { wikiAudioExcerpt } from '../../utils/wikiLandmarkResearch';
@@ -21,11 +22,7 @@ function distanceMeters(aLat:number, aLng:number, bLat:number, bLng:number) {
   return 2 * R * Math.atan2(Math.sqrt(x), Math.sqrt(1-x));
 }
 
-function formatDistance(meters:number,language:string) {
-  if (meters < 1000) return language==='es' ? `${Math.round(meters)} m` : `${Math.round(meters)} m away`;
-  const value=(meters/1000).toFixed(meters<10000?1:0);
-  return language==='es' ? `${value} km` : `${value} km away`;
-}
+
 
 function buildNarration(poi: POI, language:string) {
   if(poi.wikiResearch?.extract){

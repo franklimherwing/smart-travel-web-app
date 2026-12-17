@@ -1,4 +1,4 @@
-const CACHE = 'smart-travel-v0.24.0';
+const CACHE = 'smart-travel-v0.24.0-go1';
 const CORE = ['/', '/index.html', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'];
 async function prepare(){
  const cache=await caches.open(CACHE);
@@ -6,10 +6,10 @@ async function prepare(){
  if(!response.ok)throw new Error('App unavailable');
  const html=await response.clone().text();
  let assets=[...html.matchAll(/(?:src|href)=["']([^"']+)["']/g)].map(m=>new URL(m[1],self.location.origin)).filter(u=>u.origin===self.location.origin&&u.pathname.startsWith('/assets/')).map(u=>u.href);
- try{const r=await fetch('/precache-v0240.json',{cache:'reload'});if(r.ok){const list=await r.json();assets=[...assets,...(list.assets??[]).filter(p=>typeof p==='string'&&p.startsWith('/assets/')&&!p.includes('..'))]}}catch{}
+ try{const r=await fetch('/precache-v0240-go1.json',{cache:'reload'});if(r.ok){const list=await r.json();assets=[...assets,...(list.assets??[]).filter(p=>typeof p==='string'&&p.startsWith('/assets/')&&!p.includes('..'))]}}catch{}
  if(!assets.some(a=>a.endsWith('.js')))throw new Error('App bundle missing');
  await cache.addAll([...new Set([...CORE.filter(p=>p!='/index.html'&&p!='/'),...assets])]);
- await cache.put('/index.html',response);await cache.add('/precache-v0240.json').catch(()=>{});
+ await cache.put('/index.html',response);await cache.add('/precache-v0240-go1.json').catch(()=>{});
  // The POI records live in the JS bundle. Cache photos in the background without requiring network for installation.
  try{const r=await fetch('/city-packs/venice/manifest.json',{cache:'reload'});if(r.ok&&r.headers.get('content-type')?.includes('json')){const manifest=await r.clone().json();await cache.put('/city-packs/venice/manifest.json',r);for(const photo of (manifest.photos??[]).slice(0,300)){if(typeof photo==='string'&&photo.startsWith('/city-packs/venice/photos/'))await cache.add(photo).catch(()=>{})}}}catch{}
 }

@@ -5,6 +5,7 @@ export interface UserPosition {
   lng: number;
   accuracy: number;
   timestamp: number;
+  heading?: number|null;
 }
 
 export function useGeolocation() {
@@ -21,7 +22,7 @@ export function useGeolocation() {
 
     const id = navigator.geolocation.watchPosition(
       ({ coords, timestamp }) => {
-        setPosition({ lat: coords.latitude, lng: coords.longitude, accuracy: coords.accuracy, timestamp });
+        setPosition({ lat: coords.latitude, lng: coords.longitude, accuracy: coords.accuracy, heading:coords.heading, timestamp });
         setError(null);
       },
       err => setError(err.message),

@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
+import {getSound,subscribeSound,unlockSound} from '../../utils/sound';
 import type { Lang } from '../../utils/dayCards';
 export type Line={kind:'turn'|'journey'|'arrival';text:string;file?:string;language?:Lang;title?:string;locale?:string;slow?:boolean};
 let mediaPlayer:HTMLAudioElement|null=null;
-export function primeWalkAudio(){
-  if(window.speechSynthesis){
-    const primer=new SpeechSynthesisUtterance(' ');
-    primer.volume=0;
-    window.speechSynthesis.speak(primer);
+export function primeWalkAudio(language:Lang='en',speak=false){
+  unlockSound();
+  if(speak&&getSound().mode!=='mute'&&window.speechSynthesis){
+    const primer=new SpeechSynthesisUtterance({en:'Your guide is ready.',es:'Tu guía está lista.',pt:'O seu guia está pronto.'}[language]);
+    primer.lang=locale[language];primer.volume=getSound().volume;
+    window.speechSynthesis.resume();window.speechSynthesis.speak(primer);
   }
 }
 // Keep utterances short so long stories can advance and resume on mobile Safari.
@@ -29,11 +31,11 @@ const locale={en:'en-US',es:'es-ES',pt:'pt-PT'};
 export function useWalkAudio(language:Lang,title:string){
   const [line,setLine]=useState<Line|null>(null),[playing,setPlaying]=useState(false),[paused,setPaused]=useState(false),[blocked,setBlocked]=useState(false);
   const current=useRef<Line|null>(null),token=useRef(0),queue=useRef<Line[]>([]),audio=useRef<HTMLAudioElement|null>(null),speech=useRef<SpeechSynthesisUtterance|null>(null),isPaused=useRef(false);
-  const chunk=useRef(0);
+  const chunk=useRef(0),startTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
   const [rate,setRate]=useState(1);const rateRef=useRef(1);
   function changeRate(value:number){rateRef.current=value;setRate(value);if(audio.current)audio.current.playbackRate=value;if(speech.current&&current.current&&!isPaused.current)play(current.current,chunk.current)}
   function clean(){
-    token.current++;
+    token.current++;clearTimeout(startTimer.current);
     if(audio.current){audio.current.pause();audio.current.onended=null;audio.current.onerror=null;audio.current=null}
     if(speech.current){window.speechSynthesis?.cancel();speech.current=null}
   }
@@ -43,8 +45,9 @@ export function useWalkAudio(language:Lang,title:string){
   function play(x:Line,from=0){
     chunk.current=from;
     clean();const started=token.current;current.current=x;setLine(x);setBlocked(false);setPaused(false);isPaused.current=false;setPlaying(true);
+    if(getSound().mode==="mute"){setPlaying(false);setPaused(true);isPaused.current=true;return;}
     function done(){if(started!==token.current)return;setPlaying(false);audio.current=null;speech.current=null;const next=queue.current.shift();if(next)play(next)}
-    function failed(){if(started!==token.current)return;setPlaying(false);setBlocked(true)}
+    function failed(){if(started!==token.current)return;clearTimeout(startTimer.current);setPlaying(false);setBlocked(true)}
     const parts=speechChunks(x.text);
     function speak(){
       if(started!==token.current)return;
@@ -53,11 +56,11 @@ export function useWalkAudio(language:Lang,title:string){
       const voiceLanguage=x.language??language;
       const u=new SpeechSynthesisUtterance(parts[chunk.current]);u.lang=x.locale??locale[voiceLanguage];u.rate=x.slow?.65:(x.kind==='turn'?1.06:.92)*rateRef.current;
       const voice=window.speechSynthesis.getVoices().find(v=>v.localService&&v.lang.toLowerCase().startsWith((x.locale??voiceLanguage).split("-")[0].toLowerCase()));
-      if(voice)u.voice=voice;
-      speech.current=u;u.onend=()=>{if(started===token.current){chunk.current++;speak()}};u.onerror=failed;window.speechSynthesis.speak(u);
+      if(voice)u.voice=voice;u.volume=getSound().volume;
+      speech.current=u;u.onstart=()=>clearTimeout(startTimer.current);startTimer.current=setTimeout(()=>{if(started===token.current){window.speechSynthesis.cancel();failed()}},8500);u.onend=()=>{if(started===token.current){chunk.current++;speak()}};u.onerror=failed;window.speechSynthesis.resume();window.speechSynthesis.speak(u);
     }
     if(x.file){
-      const a=mediaPlayer??new Audio();mediaPlayer=a;audio.current=a;a.src=x.file;a.playbackRate=rateRef.current;
+      const a=mediaPlayer??new Audio();mediaPlayer=a;audio.current=a;a.src=x.file;a.volume=getSound().volume;a.playbackRate=rateRef.current;
       a.onended=done;a.onerror=()=>{if(started!==token.current)return;audio.current=null;speak()};
       void a.play().catch(()=>{if(started===token.current&&audio.current===a){if(a.error){audio.current=null;speak()}else failed()}});
     }else speak();
@@ -73,6 +76,7 @@ export function useWalkAudio(language:Lang,title:string){
     queue.current=lines.slice(1);play(lines[0]);
   }
   function toggle(){
+    unlockSound();if(getSound().mode==="mute")return;
     if(paused){
       isPaused.current=false;setPaused(false);
       if(audio.current){
@@ -97,7 +101,9 @@ export function useWalkAudio(language:Lang,title:string){
     }
     clean();current.current=null;setLine(null);setPlaying(false);setBlocked(false);
   }
-  function repeat(){if(current.current)play(current.current)}
+  function repeat(){unlockSound();if(current.current)play(current.current)}
+  useEffect(()=>subscribeSound(()=>{const s=getSound();if(audio.current)audio.current.volume=s.volume;if(speech.current)speech.current.volume=s.volume;if(s.mode==="mute"){clean();isPaused.current=true;setPaused(true);setPlaying(false)}}),[]);
+  useEffect(()=>{const resume=()=>{if(!document.hidden&&getSound().mode!=="mute"&&!isPaused.current){unlockSound();window.speechSynthesis?.resume()}};document.addEventListener("visibilitychange",resume);return()=>document.removeEventListener("visibilitychange",resume)},[]);
   useEffect(()=>{
     const ms=navigator.mediaSession;
     if(!ms)return;

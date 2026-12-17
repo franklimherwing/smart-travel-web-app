@@ -226,3 +226,12 @@ The available baseline was v0.20.2 (not v0.23). Backed up **before** editing:
 - Cloudflare previous production deployment: `ecd19c5a` (short ID).
 Rollback: In Cloudflare Workers & Pages > smart-travel-web-app > Deployments, redeploy the previous successful production deployment. Alternatively check out the backup branch, or unzip the untouched backup into a clean directory, build and redeploy. Never replace the backup branch. Existing localStorage progress keys remain unchanged.
 Limitations: Kids skin styles real OSM tiles and actual landmark pins; it is not a custom city-wide illustrated vector map. Local device speech is usable where installed; iOS lock-screen playback and audio ducking are not guaranteed. Offline cache includes bundled guide files and saved routes, not bulk third-party map tiles, all photos or pre-generated voice. No public live-tour tracking, photo viewpoints or crowd feed added. Unverified prices/hours are hidden. The accessibility setting is a reminder, not step-free routing.
+
+### v0.24.0 GO / sound / units hotfix rollback (2026-12-17)
+- Backup branch: `v0.24.0-backup-before-go-sound-miles-2026-12-17`, commit `dd07c5a5cc93b0d320c185531daf7c96de6234c8`.
+- Backup ZIP: `smart-travel-ai-backup-v0.24.0-before-go-sound-miles-2026-12-17.zip`. SHA256 a1dc201b5898a7c8bb95d3c220e3f5b13b2e7dc7767c523c05386f34ee23b787.
+- Git: checkout the backup branch or the commit above; deploy that exact snapshot. Do not overwrite main.
+- ZIP: retain the backup intact; unpack into a new folder, install dependencies, build and redeploy.
+- Cloudflare Workers & Pages → smart-travel-web-app → Deployments: redeploy the previous successful version (2ecb51f2).
+- The public display version intentionally remains v0.24.0; internal asset cache revision is go1.
+- Map and routes use free OSM/OpenFreeMap/MapLibre sources. The vector map needs its source available; an offline/cached basic map is the fallback. Device output routing, silent mode and locked-screen speech depend on iOS; do not infer playback success from UI alone.

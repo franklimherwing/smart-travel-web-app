@@ -1,3 +1,4 @@
+import {formatDistance} from './units';
 import { editorialWalk } from '../data/walkNarratives';
 import { distanceMeters, type Day, type Food, type Place, type Stop } from './privateTrip';
 
@@ -110,6 +111,6 @@ export function priceTotals(cards:DayCard[],lang:Lang){
 export function walkMetrics(start:{lat:number;lng:number}|null,place:Place,lang:Lang){
   if(!start||!place.coordinates)return '';
   const meters=distanceMeters(start,place.coordinates), minutes=Math.max(1,Math.round(meters/80));
-  const dist=meters<1000?`${Math.round(meters)} m`:`${(meters/1000).toLocaleString(lang,{minimumFractionDigits:1,maximumFractionDigits:1})} km`;
+  const dist=formatDistance(meters,lang);
   return `${dist} · ${minutes} min ${{en:'walk',es:'a pie',pt:'a pé'}[lang]}`;
 }

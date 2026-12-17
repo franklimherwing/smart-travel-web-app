@@ -5,10 +5,12 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import L from 'leaflet';
 import type { Coord, WalkRoute } from '../../utils/walkingRoute';
 
+import {vectorStyle,addTrees,paintVector} from '../map/vectorStyle';
+import {VectorBase} from '../map/VectorBase';
 import { LocationMarker, paintLocationGlyph, type MarkerStyle } from '../map/LocationMarker';
 
 const coord=(x:Coord):[number,number]=>[x.longitude,x.latitude];
-export function WalkMap({position,goal,route,bearing,follow,markerStyle}:{position:Coord|null;goal:Coord;route:WalkRoute|null;bearing:number;follow:boolean;markerStyle:MarkerStyle}){
+export function WalkMap({position,goal,route,bearing,follow,markerStyle,name,recenterKey=0}:{position:Coord|null;goal:Coord;route:WalkRoute|null;bearing:number|null;follow:boolean;markerStyle:MarkerStyle;name:string;recenterKey?:number}){
   const node=useRef<HTMLDivElement>(null),map=useRef<MapLibreMap|null>(null);
   const marker=useRef<maplibregl.Marker|null>(null),destination=useRef<maplibregl.Marker|null>(null);
   const kids=markerStyle==='explorer';
@@ -18,21 +20,19 @@ export function WalkMap({position,goal,route,bearing,follow,markerStyle}:{positi
     setReady(false);
     let m:MapLibreMap;
     try {
-      m=new maplibregl.Map({container:node.current,center:coord(goal),zoom:15,attributionControl:false,style:{
-        version:8,sources:{osm:{type:'raster',tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,maxzoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'}},
-        layers:[{id:'pale',type:'background',paint:{'background-color':'#F3F4F6'}},{id:'map',type:'raster',source:'osm',paint:{'raster-saturation':-.65,'raster-brightness-min':.05}}],
-      }});
+      m=new maplibregl.Map({container:node.current,center:coord(goal),zoom:15,attributionControl:false,style:vectorStyle(kids)});
     }catch{setFailed(true);return}
     map.current=m;
     m.addControl(new maplibregl.AttributionControl({compact:true}),'bottom-right');
-    const pin=document.createElement('span');pin.className='walk-destination';pin.textContent='●';destination.current=new maplibregl.Marker({element:pin}).setLngLat(coord(goal)).addTo(m);
+    const pin=document.createElement('span');pin.className='walk-destination';const symbol=document.createElement('span');symbol.className='destination-symbol';symbol.textContent='●';const label=document.createElement('span');label.className='destination-label';label.textContent=name;pin.append(symbol,label);destination.current=new maplibregl.Marker({element:pin}).setLngLat(coord(goal)).addTo(m);
     let rendered=false;
-    const fallback=setTimeout(()=>{if(!rendered)setFailed(true)},4500);
+    const fallback=setTimeout(()=>{if(!rendered)setFailed(true)},12000);
     const resize=new ResizeObserver(()=>m.resize());resize.observe(node.current);
     const glFailure=()=>setFailed(true);
     m.on('webglcontextlost',glFailure);
-    m.once('load',()=>{rendered=true;clearTimeout(fallback)});
+    m.on('idle',()=>{if(m.isSourceLoaded('osm')&&m.querySourceFeatures('osm',{sourceLayer:'transportation'}).length>0){rendered=true;clearTimeout(fallback)}});
     m.on('style.load',()=>{
+      addTrees(m);
       m.addSource('walk',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
       m.addLayer({id:'walk-outline',type:'line',source:'walk',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#fff','line-width':9}});
       m.addLayer({id:'walk-line',type:'line',source:'walk',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#0f766e','line-width':5}});
@@ -54,31 +54,31 @@ export function WalkMap({position,goal,route,bearing,follow,markerStyle}:{positi
   useEffect(()=>{
     const m=map.current;if(!m||!position)return;
     if(!marker.current){
-      const dot=document.createElement('span');dot.setAttribute('aria-label','Your location');dot.append(document.createElement('span'));
+      const dot=document.createElement('span');dot.setAttribute('aria-label','Your location');dot.className='walk-gps-marker';dot.append(document.createElement('span'));const cone=document.createElement('b');cone.className='heading-cone';dot.prepend(cone);
       marker.current=new maplibregl.Marker({element:dot}).setLngLat(coord(position)).addTo(m);
     }else marker.current.setLngLat(coord(position));
-    paintLocationGlyph(marker.current.getElement().firstElementChild!,markerStyle);
-    if(follow&&!m.isMoving())m.easeTo({center:coord(position),bearing,duration:600});
-  },[position,bearing,follow,ready,markerStyle]);
+    const el=marker.current.getElement();paintLocationGlyph(el.lastElementChild!,markerStyle);const cone=el.firstElementChild as HTMLElement;cone.style.display=bearing!==null&&!kids?'block':'none';cone.style.transform='translate(-50%, -50%) rotate('+String(bearing??0)+'deg)';
+    if(follow)m.easeTo({center:coord(position),duration:400});
+  },[position,bearing,follow,ready,markerStyle,recenterKey]);
   useEffect(()=>{
     const m=map.current;if(!m||!ready)return;
     const paint=()=>{try{if(!m.getLayer('walk-line'))return;
-      m.setPaintProperty('pale','background-color',kids?'#fff1cf':'#F3F4F6');
+      paintVector(m,kids);
       m.setPaintProperty('walk-line','line-width',kids?8:5);
       m.setPaintProperty('walk-line','line-dasharray',kids?[.1,1.8]:[1,0]);
     }catch{/* Style is still loading; retain current rendering until idle. */}};
     if(m.isStyleLoaded())paint();else m.once('idle',paint);
-    const pin=destination.current?.getElement();if(pin){pin.classList.toggle('treasure-star',kids);pin.textContent=kids?'★':'●';}
+    const pin=destination.current?.getElement();if(pin){pin.classList.toggle('treasure-star',kids);pin.firstElementChild!.textContent=kids?'★':'●';}
     return()=>{m.off('idle',paint)};
   },[kids,ready]);
   return <div className={"walk-map-shell"+(kids?' kids-map':'')} data-renderer={failed?'leaflet':'maplibre'}>
-    {failed?<FallbackMap position={position} goal={goal} route={route} follow={follow} markerStyle={markerStyle}/>:<div ref={node} className="walk-map" aria-label="Walking route map"/>}
+    {failed?<FallbackMap position={position} goal={goal} route={route} follow={follow} markerStyle={markerStyle} name={name} recenterKey={recenterKey}/>:<div ref={node} className="walk-map" aria-label="Walking route map"/>}
     <a className="walk-fix-map" href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener noreferrer">Fix the map</a>
   </div>;
 }
 
 const latLng=(c:Coord):[number,number]=>[c.latitude,c.longitude];
-function FallbackMove({position,route,follow}:{position:Coord|null;route:WalkRoute|null;follow:boolean}){
+function FallbackMove({position,route,follow,recenterKey}:{position:Coord|null;route:WalkRoute|null;follow:boolean;recenterKey:number}){
   const m=useMap();const didFit=useRef(false);
   useEffect(()=>{
     m.invalidateSize();
@@ -86,15 +86,16 @@ function FallbackMove({position,route,follow}:{position:Coord|null;route:WalkRou
   },[m,route]);
   useEffect(()=>{
     if(follow&&position){if(didFit.current)didFit.current=false;else m.panTo(latLng(position),{animate:false})}
-  },[m,position,follow,route]);
+  },[m,position,follow,route,recenterKey]);
   return null;
 }
-function FallbackMap({position,goal,route,follow,markerStyle}:{position:Coord|null;goal:Coord;route:WalkRoute|null;follow:boolean;markerStyle:MarkerStyle}){
+function FallbackMap({position,goal,route,follow,markerStyle,name,recenterKey}:{position:Coord|null;goal:Coord;route:WalkRoute|null;follow:boolean;markerStyle:MarkerStyle;name:string;recenterKey:number}){
   return <MapContainer center={latLng(goal)} zoom={15} zoomControl={false} className="walk-map" aria-label="Walking route map">
     <TileLayer url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" attribution="© OpenStreetMap contributors"/>
     {route&&<><Polyline positions={route.path.map(latLng)} pathOptions={{color:'#fff',weight:9}}/><Polyline positions={route.path.map(latLng)} pathOptions={{color:'#0f766e',weight:markerStyle==='explorer'?8:5,dashArray:markerStyle==='explorer'?'1 14':undefined,lineCap:'round'}}/></>}
-    {markerStyle==='explorer'?<Marker position={latLng(goal)} icon={L.divIcon({className:'treasure-star',html:'★',iconSize:[38,38],iconAnchor:[19,19]})}/>:<CircleMarker center={latLng(goal)} radius={8} pathOptions={{color:'#fff',weight:2,fillColor:'#0f766e',fillOpacity:1}}/>}
+    {markerStyle==='explorer'&&<VectorBase/>}{markerStyle==='explorer'?<Marker position={latLng(goal)} icon={L.divIcon({className:'treasure-star',html:'★',iconSize:[38,38],iconAnchor:[19,19]})}/>:<CircleMarker center={latLng(goal)} radius={8} pathOptions={{color:'#fff',weight:2,fillColor:'#0f766e',fillOpacity:1}}/>}
+    {<Marker position={latLng(goal)} interactive={false} icon={L.divIcon({className:'fallback-destination-label',html:Object.assign(document.createElement('span'),{textContent:name}),iconSize:[160,30],iconAnchor:[80,-13]})}/>}
     {position&&<LocationMarker at={latLng(position)} style={markerStyle}/>}
-    <FallbackMove position={position} route={route} follow={follow}/>
+    <FallbackMove position={position} route={route} follow={follow} recenterKey={recenterKey}/>
   </MapContainer>;
 }
