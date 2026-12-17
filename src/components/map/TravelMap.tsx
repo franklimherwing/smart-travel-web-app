@@ -16,21 +16,21 @@ type LatLng={lat:number;lng:number};
 const ll=(p:LatLng):[number,number]=>[p.lat,p.lng];
 type Rect={x:number;y:number;w:number;h:number};
 const intersects=(a:Rect,b:Rect)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
-function Pin({poi,n,done,label,offset,es,onSelect}:{poi:POI;n?:number;done:boolean;label:boolean;offset?:{x:number;y:number;w:number};es:boolean;onSelect:()=>void}){
+function Pin({poi,n,done,label,offset,es,kids,onSelect}:{poi:POI;n?:number;done:boolean;label:boolean;offset?:{x:number;y:number;w:number};es:boolean;kids:boolean;onSelect:()=>void}){
  const name=es?poi.nameEs??poi.name:poi.name;
  const icon=useMemo(()=>{
   const body=document.createElement('span');body.className='radius-pin-body '+(label?'labeled':'dot')+(n?' numbered':'')+(done?' completed':'');
-  if(done||n)body.textContent=done?'✓':String(n);
+  if(done||n)body.textContent=done?(kids?'★':'✓'):String(n);else if(kids&&label){body.classList.add('cartoon-landmark');body.textContent=poi.placeKind==='park'?'🌳':poi.placeKind==='food'?'🍴':poi.placeKind==='coffee'?'☕':poi.placeKind==='water'?'💧':poi.category==='religion'?'⛪':'🏛️';}
   const el=document.createElement('span');el.className='radius-pin-wrap';el.append(body);
   if(label&&offset){
    const chip=document.createElement('span');chip.className='radius-pin-label';chip.textContent=name;chip.style.left=offset.x+'px';chip.style.top=offset.y+'px';chip.style.width=offset.w+'px';el.append(chip);
    const line=document.createElement('span');line.className='radius-pin-leader';const x=offset.x+offset.w/2,y=offset.y+12;line.style.width=Math.hypot(x,y)+'px';line.style.transform='rotate('+Math.atan2(y,x)+'rad)';el.prepend(line);
   }
   return L.divIcon({className:'radius-pin',html:el,iconSize:[24,24],iconAnchor:[12,12]});
- },[name,n,done,label,offset?.x,offset?.y,offset?.w]);
+ },[name,n,done,label,kids,poi.placeKind,poi.category,offset?.x,offset?.y,offset?.w]);
  return <Marker position={ll(poi)} title={name} alt={name} icon={icon} zIndexOffset={label?600:0} eventHandlers={{click:onSelect}}/>;
 }
-function Pins({places,tour,next,completed,origin,onSelect,es}:{places:POI[];tour:POI[];next?:POI;completed:string[];origin:LatLng;onSelect:(p:POI)=>void;es:boolean}){
+function Pins({places,tour,next,completed,origin,onSelect,es,kids}:{places:POI[];tour:POI[];next?:POI;completed:string[];origin:LatLng;onSelect:(p:POI)=>void;es:boolean;kids:boolean}){
  const map=useMap();const [revision,setRevision]=useState(0);
  useMapEvents({moveend:()=>setRevision(v=>v+1),zoomend:()=>setRevision(v=>v+1),resize:()=>setRevision(v=>v+1)});
  const pins=useMemo(()=>{
@@ -60,7 +60,7 @@ function Pins({places,tour,next,completed,origin,onSelect,es}:{places:POI[];tour
    if(occupiedDots.has(key))return false;occupiedDots.add(key);return true;
   }).map(p=>({p,offset:chosen.get(p.id)}));
  },[map,revision,places,tour,completed,origin.lat,origin.lng,es]);
- return <>{pins.map(({p,offset})=><Pin key={p.id} poi={p} n={p.id===next?.id?tour.findIndex(q=>q.id===p.id)+1:undefined} done={completed.includes(p.id)} label={!!offset} offset={offset} es={es} onSelect={()=>onSelect(p)}/>)}</>;
+ return <>{pins.map(({p,offset})=><Pin key={p.id} poi={p} n={p.id===next?.id?tour.findIndex(q=>q.id===p.id)+1:undefined} done={completed.includes(p.id)} label={!!offset} offset={offset} es={es} kids={kids} onSelect={()=>onSelect(p)}/>)}</>;
 }
 function focusStreet(map:L.Map,p:LatLng){map.setView(ll(p),STREET_ZOOM,{animate:false})}
 function MapMotion({origin,focusKey,focused,followGps,position}:{origin:LatLng;focusKey:number;focused:POI|null;followGps:boolean;position:UserPosition|null}){
@@ -82,5 +82,5 @@ function Recenter({onRecenter,es}:{onRecenter:()=>void;es:boolean}){
 }
 export function TravelMap({position,extraCenter,focusLocation=false,onSelectPOI,demo,demoFocusKey,focusedPOI,filteredPOIs=[],activeTour=[],nextStop,completed=[],onRecenter=()=>{},darkMode=false,onMarkerCustomize,es=false,onRetry=()=>{},locationError,cityLabel,followGps=true,showControls=true,kidMode=false,onToggleKids=()=>{}}:{position:UserPosition|null;extraCenter?:LatLng|null;focusLocation?:boolean;onSelectPOI:(p:POI)=>void;demo:Demo;demoFocusKey:number;focusedPOI:POI|null;filteredPOIs?:POI[];activeTour?:POI[];nextStop?:POI;completed?:string[];darkMode?:boolean;markerStyle?:MarkerStyle;onMarkerCustomize?:()=>void;es?:boolean;onRetry?:()=>void;locationError?:string|null;cityLabel?:string;followGps?:boolean;showControls?:boolean;onRecenter?:()=>void;showRoute?:boolean;kidMode?:boolean;onToggleKids?:()=>void}){
  const center=extraCenter??centers[demo]??centers.venice;const gps=!!position&&(followGps||focusLocation);const origin=gps?position!:center;
- return <MapContainer center={ll(origin)} zoom={STREET_ZOOM} zoomControl={false} zoomSnap={.25} doubleClickZoom={false} scrollWheelZoom={false} attributionControl className="travel-map"><TileLayer keepBuffer={2} attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>' url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"/><Circle center={ll(origin)} radius={RADIUS_METRES} interactive={false} pathOptions={{color:'#0F766E',weight:2,fill:false,dashArray:'6 6'}}/><RadiusLabel origin={origin} es={es}/><Pins places={filteredPOIs} tour={activeTour} next={nextStop} completed={completed} origin={origin} onSelect={onSelectPOI} es={es}/>{gps&&position&&<><Circle center={ll(position)} radius={Math.min(position.accuracy,3000)} interactive={false} pathOptions={{stroke:false,fillColor:'#007AFF',fillOpacity:.16}}/><LocationMarker at={ll(position)} style={kidMode?'explorer':'dot'} onCustomize={onMarkerCustomize} es={es}/></>}<MapMotion origin={origin} position={position} focusKey={demoFocusKey} focused={focusedPOI} followGps={gps}/>{showControls&&<><Recenter onRecenter={onRecenter} es={es}/><button className="radius-kids" aria-label={es?'Modo infantil':'Kids Mode'} aria-pressed={kidMode} onClick={onToggleKids}><span aria-hidden="true" dangerouslySetInnerHTML={{__html:EXPLORER_GLYPH}}/></button></>} {locationError&&!position&&showControls&&<button className="radius-location-status" onClick={onRetry}>{es?`Ubicación desactivada · ${cityLabel??demo}`:`Location off · showing ${cityLabel??demo}`}</button>}</MapContainer>
+ return <MapContainer center={ll(origin)} zoom={STREET_ZOOM} zoomControl={false} zoomSnap={.25} doubleClickZoom={false} scrollWheelZoom={false} attributionControl className={"travel-map"+(kidMode?" kids-map":"")}><TileLayer keepBuffer={2} attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>' url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"/><Circle center={ll(origin)} radius={RADIUS_METRES} interactive={false} pathOptions={{color:'#0F766E',weight:2,fill:false,dashArray:'6 6'}}/><RadiusLabel origin={origin} es={es}/><Pins places={filteredPOIs} tour={activeTour} next={nextStop} completed={completed} origin={origin} onSelect={onSelectPOI} es={es} kids={kidMode}/>{gps&&position&&<><Circle center={ll(position)} radius={Math.min(position.accuracy,3000)} interactive={false} pathOptions={{stroke:false,fillColor:'#007AFF',fillOpacity:.16}}/><LocationMarker at={ll(position)} style={kidMode?'explorer':'dot'} onCustomize={onMarkerCustomize} es={es}/></>}<MapMotion origin={origin} position={position} focusKey={demoFocusKey} focused={focusedPOI} followGps={gps}/>{showControls&&<><Recenter onRecenter={onRecenter} es={es}/><button className="radius-kids" aria-label={es?'Modo infantil':'Kids Mode'} aria-pressed={kidMode} onClick={onToggleKids}><span aria-hidden="true" dangerouslySetInnerHTML={{__html:EXPLORER_GLYPH}}/></button></>} {locationError&&!position&&showControls&&<button className="radius-location-status" onClick={onRetry}>{es?`Ubicación desactivada · ${cityLabel??demo}`:`Location off · showing ${cityLabel??demo}`}</button>}</MapContainer>
 }

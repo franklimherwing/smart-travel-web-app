@@ -8,6 +8,8 @@ import { useWalkAudio, type Line } from './useWalkAudio';
 
 import type { POI, POISource } from '../../types/poi';
 import type { MarkerStyle } from '../map/LocationMarker';
+import {tr,opener} from '../../utils/familyGuide';
+import {GuideTools} from './GuideTools';
 import { findWalkLandmark } from '../../utils/walkLandmarks';
 
 const WalkMap=lazy(()=>import('./WalkMap').then(m=>({default:m.WalkMap})));
@@ -24,11 +26,14 @@ function instruction(t:Turn,lang:Lang){
   return road?`${base} ${{en:'onto',es:'hacia',pt:'na'}[lang]} ${road}`:base;
 }
 const fix=(p:UserPosition):Coord=>({latitude:p.lat,longitude:p.lng});
-export function GuidedWalk({card,next,position,denied,lang,tripId,landmarks,markerStyle,storySources,storyLicense,storyLanguage,initialRoute,minimized=false,onMinimize,onEnd,onArrive,onNext}:{
+export function GuidedWalk({card,next,position,denied,lang,tripId,landmarks,markerStyle,storySources,storyLicense,storyLanguage,initialRoute,minimized=false,onMinimize,onEnd,onArrive,onNext,city="",phraseHistory,onToggleKids,onRecap,onRoute}:{
   card:DayCard;next:DayCard|null;position:UserPosition|null;denied:boolean;lang:Lang;tripId:string;landmarks:POI[];markerStyle:MarkerStyle;storySources?:POISource[];storyLicense?:boolean;storyLanguage?:Lang;
-  initialRoute?:WalkRoute;minimized?:boolean;onMinimize?:()=>void;onEnd:()=>void;onArrive:(id:string)=>void;onNext:(card:DayCard)=>void;
+  city?:string;phraseHistory?:Set<number>;onToggleKids?:()=>void;onRecap?:()=>void;onRoute?:(route:WalkRoute)=>void;initialRoute?:WalkRoute;minimized?:boolean;onMinimize?:()=>void;onEnd:()=>void;onArrive:(id:string)=>void;onNext:(card:DayCard)=>void;
 }){
   const appleLabel={en:'Apple Maps',es:'Mapas de Apple',pt:'Mapas da Apple'}[lang];
+  const kids=markerStyle==='explorer';
+  const [accessible,setAccessible]=useState(()=>localStorage.getItem('smarttravel-accessibility')==='1');
+  const localHistory=useRef(new Set<number>());const welcome=useRef('');
   const l=word[lang],audio=useWalkAudio(lang,card.place.name),goal=card.place.coordinates;
   const [route,setRoute]=useState<WalkRoute|null>(()=>initialRoute??(position&&goal?localRoute(`${tripId}:${card.id}`,fix(position),goal):null)),[problem,setProblem]=useState(false),[loading,setLoading]=useState(false);
   const [arrived,setArrived]=useState(false),[confirmClose,setConfirmClose]=useState(false),[follow,setFollow]=useState(true),[heading,setHeading]=useState(0),[attempt,setAttempt]=useState(0);
@@ -76,14 +81,25 @@ export function GuidedWalk({card,next,position,denied,lang,tripId,landmarks,mark
     void wake();document.addEventListener('visibilitychange',wake);
     return()=>{gone=true;document.removeEventListener('visibilitychange',wake);void sentinel?.release()};
   },[]);
+  useEffect(()=>{if(route)onRoute?.(route)},[route]);
+  useEffect(()=>{if(!intro.current&&!arrivalRef.current)audio.announce(welcomeLine())},[]);
+  function welcomeLine(){
+    if(!welcome.current)welcome.current=opener(lang,phraseHistory??localHistory.current,city||card.place.name);
+    intro.current=true;lastFact.current=Date.now();
+    const target=tr(lang,'Next stop','Próxima parada','Próxima paragem')+': '+card.place.name+'.';
+    return {kind:'journey' as const,text:[welcome.current,target,min!==null?tr(lang,`About ${min} minutes on foot.`,`Unos ${min} minutos a pie.`,`Cerca de ${min} minutos a pé.`):'',kids?tr(lang,'Treasure ahead! Follow the dotted path.','¡Tesoro adelante! Sigue el camino de puntos.','Tesouro à frente! Siga o caminho pontilhado.'):''].filter(Boolean).join(' ')};
+  }
+  const voiceMode=useRef(lang+":"+kids);
+  useEffect(()=>{if(voiceMode.current===lang+":"+kids)return;voiceMode.current=lang+":"+kids;if(!arrivalRef.current&&intro.current){welcome.current="";if(audio.line?.kind==="journey"&&!audio.paused)audio.announce(welcomeLine())}},[lang,kids]);
   function arrive(){
     if(arrivalRef.current)return;
     arrivalRef.current=true;setArrived(true);onArrive(card.id);
     const story=card.text.arrivalStory||card.note;
-    const storyLines=storyLicense?[storyLanguage==='es'?'Según Wikipedia.':'From Wikipedia.',story]:[story];
+    const storyLines=storyLicense?[tr(storyLanguage??lang,'From Wikipedia.','Según Wikipedia.','Segundo a Wikipédia.'),story]:[story];
     const lines:Line[]=[
       ...storyLines.map(text=>({text,file:card.text.audio?.arrival,kind:'arrival' as const,language:storyLanguage})),
-      ...(card.text.facts??[]).map(text=>({text,kind:'arrival' as const,language:storyLanguage})),
+      ...(card.text.facts??[]).slice(0,kids?1:3).map(text=>({text:tr(storyLanguage??lang,'Did you know?','¿Sabías que?','Sabia que?')+' '+text,kind:'arrival' as const,language:storyLanguage})),
+      {text:next?tr(lang,'Next stop: ','Próxima parada: ','Próxima paragem: ')+next.place.name+'.':tr(lang,'Thanks for walking with me.','Gracias por caminar conmigo.','Obrigado por caminhar comigo.'),kind:'arrival'},
       {text:card.text.dontMiss??'',kind:'arrival'},
     ].filter(x=>x.text.trim()) as Line[];
     if(lines.length)audio.tour(lines);
@@ -114,38 +130,37 @@ export function GuidedWalk({card,next,position,denied,lang,tripId,landmarks,mark
     }
     if((snapped&&snapped.off<=40&&distance!==null&&distance<=95)||audio.playing)return;
     const now=Date.now(),elapsed=now-lastFact.current;
-    if(!heard.current.size||elapsed>=150_000){
+    if(!intro.current){audio.announce(welcomeLine());return;}
+    if(elapsed>=150_000){
       const place=findWalkLandmark(landmarks,exact,{lat:goal.latitude,lng:goal.longitude},card.place.name,heard.current,lang);
       if(place){
         heard.current.add(place.key);lastFact.current=now;
         audio.announce({kind:'journey',text:place.text,language:place.voiceLang,title:place.title});return;
       }
     }
-    if(!intro.current){
-      intro.current=true;lastFact.current=now;
-      audio.announce({kind:'journey',text:`${l.intro} ${card.place.name}.`});return;
-    }
+    
     if(elapsed>=150_000){
-      const i=factIndex.current,text=card.text.journeyFacts?.[i];
+      const i=factIndex.current,text=[...(card.text.journeyFacts??[]),...(card.text.facts??[])][i];
       if(text){lastFact.current=now;factIndex.current++;audio.announce({kind:'journey',text,language:storyLanguage,file:card.text.audio?.journey?.[i]||undefined})}
     }
   },[exact,goal,route,snapped,along,turn,distance,audio.paused,audio.blocked]);
 
   if(!goal)return null;
   const activeLabel=audio.line?.kind==='turn'?l.turn:audio.line?.kind==='journey'?l.journey:audio.line?l.story:l.journey;
-  const playIcon=audio.paused||audio.blocked?'play':'pause';
+  const playIcon=audio.paused||audio.blocked||!audio.playing?'play':'pause';
   const playLabel=playIcon==='play'?l.play:l.pause;
-  return <section className={"guided-walk simple-walk"+(minimized?" walk-hidden":"")} aria-hidden={minimized||undefined} role="region" aria-label={lang==='es'?'Caminata guiada':lang==='pt'?'Caminhada guiada':'Guided walk'}>
+  return <section className={"guided-walk simple-walk"+(kids?" kids-walk":"")+(minimized?" walk-hidden":"")} aria-hidden={minimized||undefined} role="region" aria-label={lang==='es'?'Caminata guiada':lang==='pt'?'Caminhada guiada':'Guided walk'}>
     <header className="walk-header"><div className="simple-walk-pill">{arrived&&<span className="simple-arrival-check">✓</span>}<h2>{card.place.name}</h2>{!arrived&&goalDistance!==null&&<span> · {min??Math.max(1,Math.round(goalDistance/80))} min · {(goalDistance/1000).toFixed(1)} km</span>}</div></header>
+    {kids&&<p className="treasure-pill">★ {tr(lang,"Kids Mode ON · Treasure ahead!","Modo infantil · ¡Tesoro adelante!","Modo infantil · Tesouro à frente!")}</p>}
     {!arrived&&<><Suspense fallback={<p role="status">{l.routing}</p>}><WalkMap position={position?fix(position):null} goal={goal} route={route} bearing={heading} follow={follow} markerStyle={markerStyle}/></Suspense><div className="simple-walk-message" role="status">{denied&&!exact?l.permission:problem?l.noroute:loading?l.routing:!exact?l.waiting:turn?instruction(turn,lang):l.ready}{exact&&distance!==null&&<strong> · {Math.round(distance)} m</strong>}</div></>}
-    {arrived&&<div className="walk-story"><p role="status" className="simple-arrival"><span className="simple-arrival-check">✓</span> {l.arrived}</p>{card.photo&&<img src={card.photo} alt={card.place.name} loading="lazy" referrerPolicy="no-referrer"/>}<h3>{l.story}</h3>{(audio.line?.kind==='arrival'&&audio.line.text)?<p aria-live="polite">{audio.line.text}</p>:<p>{card.text.arrivalStory||card.note||l.noStory}</p>}{!!storySources?.length&&<div className="poi-sources">{storySources.map(s=><a key={s.url} href={s.url} target="_blank" rel="noreferrer">{s.label} ↗</a>)}{storyLicense&&<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>}</div>}</div>}
+    {arrived&&<div className="walk-story">{kids&&<span className="treasure-confetti" aria-hidden="true">★ ✦ ★ ✧ ★</span>}<p role="status" className="simple-arrival"><span className="simple-arrival-check">✓</span> {l.arrived}</p>{card.photo&&<img src={card.photo} alt={card.place.name} loading="lazy" referrerPolicy="no-referrer"/>}<h3>{l.story}</h3>{kids&&<div className="kid-mission"><strong>★ {tr(lang,"Stamp collected!","¡Sello conseguido!","Selo conquistado!")}</strong><p>{tr(lang,"Mission: find a detail in the guide. Can you describe it?","Misión: encuentra un detalle de la guía. ¿Puedes describirlo?","Missão: encontre um pormenor no guia. Consegue descrevê-lo?")}</p><details><summary>{tr(lang,"Treasure trivia","Pregunta del tesoro","Pergunta do tesouro")}</summary>{card.text.facts?.[0]??tr(lang,"What detail did you notice?","¿Qué detalle encontraste?","Que pormenor encontrou?")}</details></div>}{(audio.line?.kind==='arrival'&&audio.line.text)?<p aria-live="polite">{audio.line.text}</p>:<p>{card.text.arrivalStory||card.note||l.noStory}</p>}{!!storySources?.length&&<div className="poi-sources">{storySources.map(s=><a key={s.url} href={s.url} target="_blank" rel="noreferrer">{s.label} ↗</a>)}{storyLicense&&<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>}</div>}</div>}
     <footer className="simple-walk-footer">
-      {audio.line?.title&&<p className="simple-note">{audio.line.title}</p>}
-      <button className="simple-primary" onClick={()=>arrived&&!audio.paused&&!audio.blocked&&!audio.playing&&audio.line?audio.repeat():audio.toggle()}>{arrived?(audio.playing&&!audio.paused?l.pause:({en:'Listen to story',es:'Escuchar historia',pt:'Ouvir história'})[lang]):audio.playing&&!audio.paused?l.pause:({en:'Continue',es:'Continuar',pt:'Continuar'})[lang]}</button>
+      {audio.line&&<p className="guide-transcript" aria-live="polite"><strong>{activeLabel}: </strong>{audio.line.text}</p>}{audio.blocked&&<p className="simple-note">{l.needplay}</p>}
+      <button className="simple-primary" onClick={()=>!audio.line&&!arrived?audio.announce(welcomeLine()):arrived&&!audio.line?audio.announce({kind:"arrival",text:card.text.arrivalStory||card.note,language:storyLanguage}):arrived&&!audio.paused&&!audio.blocked&&!audio.playing&&audio.line?audio.repeat():audio.toggle()}>{arrived?(audio.playing&&!audio.paused?l.pause:({en:'Listen to story',es:'Escuchar historia',pt:'Ouvir história'})[lang]):audio.playing&&!audio.paused?l.pause:({en:'Continue',es:'Continuar',pt:'Continuar'})[lang]}</button>
       <div className="walk-window-actions">{onMinimize&&<button className="simple-secondary" onClick={onMinimize}>{({en:'Minimize',es:'Minimizar',pt:'Minimizar'})[lang]}</button>}<button className="simple-secondary simple-stop" onClick={()=>setConfirmClose(true)}>{({en:'Close',es:'Cerrar',pt:'Fechar'})[lang]}</button></div>
       {confirmClose&&<div className="walk-close-confirm" role="alertdialog" aria-label={({en:'End walking tour?',es:'¿Terminar el recorrido?',pt:'Encerrar o passeio?'})[lang]}><p>{({en:'End this walking tour? Completed stops will be saved.',es:'¿Terminar este recorrido? Las paradas completadas se guardarán.',pt:'Encerrar este passeio? As paradas concluídas serão salvas.'})[lang]}</p><div className="walk-window-actions"><button className="simple-secondary" onClick={()=>setConfirmClose(false)}>{({en:'Keep walking',es:'Seguir caminando',pt:'Continuar caminhando'})[lang]}</button><button className="simple-secondary" onClick={()=>{audio.stop();onEnd()}}>{({en:'End tour',es:'Terminar tour',pt:'Encerrar passeio'})[lang]}</button></div></div>}
-      <details className="simple-extra"><summary>{lang==='es'?'Opciones de caminata':lang==='pt'?'Opções de caminhada':'Walking options'}</summary><div className="simple-card-actions">{!arrived&&<><button aria-pressed={follow} onClick={()=>{setFollow(!follow);if(!follow){const D=window.DeviceOrientationEvent as typeof DeviceOrientationEvent&{requestPermission?:()=>Promise<string>};void D?.requestPermission?.().catch(()=>null)}}}>{l.follow}</button>{problem&&<button onClick={()=>{started.current=false;setAttempt(v=>v+1)}}>{l.retry}</button>}<button onClick={arrive}>{l.arrive}</button></>}<button onClick={audio.repeat} disabled={!audio.line}>{l.repeat}</button><button onClick={audio.skip} disabled={!audio.line}>{({en:'Skip',es:'Saltar',pt:'Pular'})[lang]}</button></div></details>
-      {arrived&&!audio.playing&&next&&<button className="simple-secondary" onClick={()=>{audio.stop();onNext(next)}}>{l.next}</button>}
+      <details className="simple-extra"><summary>{lang==='es'?'Opciones de caminata':lang==='pt'?'Opções de caminhada':'Walking options'}</summary><div className="guide-tools"><button onClick={audio.repeat} disabled={!audio.line}>{l.repeat}</button><label>{tr(lang,"Speed","Velocidad","Velocidade")} <select aria-label={tr(lang,"Voice speed","Velocidad de voz","Velocidade da voz")} value={audio.rate} onChange={e=>audio.changeRate(Number(e.target.value))}>{[.75,1,1.25,1.5].map(r=><option key={r} value={r}>{r}×</option>)}</select></label>{onToggleKids&&<button aria-pressed={kids} onClick={onToggleKids}>{kids?tr(lang,"Parent settings","Ajustes de padres","Definições parentais"):tr(lang,"Kids Mode","Modo infantil","Modo infantil")}</button>}</div><GuideTools lang={lang} city={city} places={landmarks} route={route} along={along} accessibility={accessible} setAccessibility={v=>{setAccessible(v);localStorage.setItem("smarttravel-accessibility",v?"1":"0")}} onSpeak={(text,locale)=>audio.announce({kind:"journey",text,locale,slow:true})}/><div className="simple-card-actions">{!arrived&&<><button aria-pressed={follow} onClick={()=>{setFollow(!follow);if(!follow){const D=window.DeviceOrientationEvent as typeof DeviceOrientationEvent&{requestPermission?:()=>Promise<string>};void D?.requestPermission?.().catch(()=>null)}}}>{l.follow}</button>{problem&&<button onClick={()=>{started.current=false;setAttempt(v=>v+1)}}>{l.retry}</button>}<button onClick={arrive}>{l.arrive}</button></>}<button onClick={audio.repeat} disabled={!audio.line}>{l.repeat}</button><button onClick={audio.skip} disabled={!audio.line}>{({en:'Skip',es:'Saltar',pt:'Pular'})[lang]}</button></div></details>
+      {arrived&&!next&&onRecap&&<button className="simple-secondary" onClick={()=>{audio.stop();onRecap()}}>{tr(lang,"Tour recap","Resumen del tour","Resumo do passeio")}</button>}{arrived&&!audio.playing&&next&&<button className="simple-secondary" onClick={()=>{audio.stop();onNext(next)}}>{l.next}</button>}
     </footer>
   </section>;
 }

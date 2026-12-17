@@ -1,5 +1,5 @@
 const {chromium}=require('playwright');const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');
-const output=process.env.SCREENSHOT_DIR||'screenshots-v0202';fs.mkdirSync(output,{recursive:true});
+const output=process.env.SCREENSHOT_DIR||'screenshots-v0240';fs.mkdirSync(output,{recursive:true});
 (async()=>{
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--enable-unsafe-swiftshader']});
 const context=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,geolocation:{latitude:45.438,longitude:12.3359,accuracy:10},permissions:['geolocation'],serviceWorkers:'block'});
@@ -18,7 +18,7 @@ check('Home map, no sheets',await page.locator('.radius-sheet,.poi-sheet').count
 check('GPS dot',await page.locator('.gps-marker-glyph--dot').count()===1);
 check('Street-level default',await page.locator('.travel-map').getAttribute('data-map-zoom')==='15');
 check('Title exact',await page.getByRole('heading',{name:'Smart Travel AI',exact:true}).isVisible());
-check('Byline exact',await page.getByText('by Franklim D Herwing · v0.20.2',{exact:true}).isVisible());
+check('Byline exact',await page.getByText('by Franklim D Herwing · v0.24.0',{exact:true}).isVisible());
 const geom=await page.evaluate(()=>{const h=document.querySelector('.radius-header').getBoundingClientRect(),pill=document.querySelector('.radius-city-pill').getBoundingClientRect(),map=document.querySelector('.travel-map').getBoundingClientRect(),labels=[...document.querySelectorAll('.radius-pin-label')].map(e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,text:e.textContent}});return {h:{x:h.x,h:h.height,right:h.right,bottom:h.bottom},pill:{y:pill.y,x:pill.x,right:pill.right},map:map.height,labels,width:innerWidth,height:innerHeight,overflow:document.documentElement.scrollWidth>innerWidth,tiles:[...document.querySelectorAll('.leaflet-tile')].filter(e=>e.complete&&e.naturalWidth>0).length}});
 console.log('GEOMETRY',JSON.stringify(geom));
 check('Header contained max 56px',geom.h.x>=12&&geom.h.right<=378&&geom.h.h<=56);

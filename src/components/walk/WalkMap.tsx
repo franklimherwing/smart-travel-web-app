@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import maplibregl, { type GeoJSONSource, type Map as MapLibreMap } from 'maplibre-gl';
-import { CircleMarker, MapContainer, Polyline, TileLayer, useMap } from 'react-leaflet';
+import { CircleMarker, MapContainer, Marker, Polyline, TileLayer, useMap } from 'react-leaflet';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import L from 'leaflet';
 import type { Coord, WalkRoute } from '../../utils/walkingRoute';
 
 import { LocationMarker, paintLocationGlyph, type MarkerStyle } from '../map/LocationMarker';
@@ -9,7 +10,8 @@ import { LocationMarker, paintLocationGlyph, type MarkerStyle } from '../map/Loc
 const coord=(x:Coord):[number,number]=>[x.longitude,x.latitude];
 export function WalkMap({position,goal,route,bearing,follow,markerStyle}:{position:Coord|null;goal:Coord;route:WalkRoute|null;bearing:number;follow:boolean;markerStyle:MarkerStyle}){
   const node=useRef<HTMLDivElement>(null),map=useRef<MapLibreMap|null>(null);
-  const marker=useRef<maplibregl.Marker|null>(null);
+  const marker=useRef<maplibregl.Marker|null>(null),destination=useRef<maplibregl.Marker|null>(null);
+  const kids=markerStyle==='explorer';
   const [ready,setReady]=useState(false),[failed,setFailed]=useState(false);
   useEffect(()=>{
     if(!node.current||failed)return;
@@ -22,7 +24,7 @@ export function WalkMap({position,goal,route,bearing,follow,markerStyle}:{positi
     }catch{setFailed(true);return}
     map.current=m;
     m.addControl(new maplibregl.AttributionControl({compact:true}),'bottom-right');
-    new maplibregl.Marker({color:'#0f766e'}).setLngLat(coord(goal)).addTo(m);
+    const pin=document.createElement('span');pin.className='walk-destination';pin.textContent='●';destination.current=new maplibregl.Marker({element:pin}).setLngLat(coord(goal)).addTo(m);
     let rendered=false;
     const fallback=setTimeout(()=>{if(!rendered)setFailed(true)},4500);
     const resize=new ResizeObserver(()=>m.resize());resize.observe(node.current);
@@ -42,7 +44,7 @@ export function WalkMap({position,goal,route,bearing,follow,markerStyle}:{positi
     if(!ready||!src||!m)return;
     const path=route?route.path.map(coord):[];
     if(path.length<2){src.setData({type:'FeatureCollection',features:[]});return;}
-    m.setPaintProperty('walk-line','line-dasharray',[1,0]);
+    
     src.setData({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:path}});
     const bounds=new maplibregl.LngLatBounds(path[0],path[0]);
     for(const p of path)bounds.extend(p);
@@ -57,7 +59,14 @@ export function WalkMap({position,goal,route,bearing,follow,markerStyle}:{positi
     paintLocationGlyph(marker.current.getElement().firstElementChild!,markerStyle);
     if(follow&&!m.isMoving())m.easeTo({center:coord(position),bearing,duration:600});
   },[position,bearing,follow,ready,markerStyle]);
-  return <div className="walk-map-shell" data-renderer={failed?'leaflet':'maplibre'}>
+  useEffect(()=>{
+    const m=map.current;if(!m||!ready)return;
+    m.setPaintProperty('pale','background-color',kids?'#fff1cf':'#F3F4F6');
+    m.setPaintProperty('walk-line','line-width',kids?8:5);
+    m.setPaintProperty('walk-line','line-dasharray',kids?[.1,1.8]:[1,0]);
+    const pin=destination.current?.getElement();if(pin){pin.className='walk-destination'+(kids?' treasure-star':'');pin.textContent=kids?'★':'●';}
+  },[kids,ready]);
+  return <div className={"walk-map-shell"+(kids?' kids-map':'')} data-renderer={failed?'leaflet':'maplibre'}>
     {failed?<FallbackMap position={position} goal={goal} route={route} follow={follow} markerStyle={markerStyle}/>:<div ref={node} className="walk-map" aria-label="Walking route map"/>}
     <a className="walk-fix-map" href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener noreferrer">Fix the map</a>
   </div>;
@@ -78,8 +87,8 @@ function FallbackMove({position,route,follow}:{position:Coord|null;route:WalkRou
 function FallbackMap({position,goal,route,follow,markerStyle}:{position:Coord|null;goal:Coord;route:WalkRoute|null;follow:boolean;markerStyle:MarkerStyle}){
   return <MapContainer center={latLng(goal)} zoom={15} zoomControl={false} className="walk-map" aria-label="Walking route map">
     <TileLayer url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" attribution="© OpenStreetMap contributors"/>
-    {route&&<><Polyline positions={route.path.map(latLng)} pathOptions={{color:'#fff',weight:9}}/><Polyline positions={route.path.map(latLng)} pathOptions={{color:'#0f766e',weight:5}}/></>}
-    <CircleMarker center={latLng(goal)} radius={8} pathOptions={{color:'#fff',weight:2,fillColor:'#0f766e',fillOpacity:1}}/>
+    {route&&<><Polyline positions={route.path.map(latLng)} pathOptions={{color:'#fff',weight:9}}/><Polyline positions={route.path.map(latLng)} pathOptions={{color:'#0f766e',weight:markerStyle==='explorer'?8:5,dashArray:markerStyle==='explorer'?'1 14':undefined,lineCap:'round'}}/></>}
+    {markerStyle==='explorer'?<Marker position={latLng(goal)} icon={L.divIcon({className:'treasure-star',html:'★',iconSize:[38,38],iconAnchor:[19,19]})}/>:<CircleMarker center={latLng(goal)} radius={8} pathOptions={{color:'#fff',weight:2,fillColor:'#0f766e',fillOpacity:1}}/>}
     {position&&<LocationMarker at={latLng(position)} style={markerStyle}/>}
     <FallbackMove position={position} route={route} follow={follow}/>
   </MapContainer>;

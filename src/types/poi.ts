@@ -20,6 +20,7 @@ export interface POI {
   shortDescription: string;
   longDescription: string;
   facts: string[];
+  didYouKnow?: {en:string[];es:string[];pt:string[]};
   shortDescriptionEs?: string;
   longDescriptionEs?: string;
   factsEs?: string[];
@@ -29,13 +30,15 @@ export interface POI {
   imageUrl?: string;
   sources: POISource[];
   wikiResearch?: WikiResearch;
-  placeKind?: 'sight'|'food'|'coffee'|'gelato'|'market'|'park'|'toilet'|'water';
+  placeKind?: 'sight'|'food'|'coffee'|'gelato'|'market'|'park'|'toilet'|'water'|'bench';
   openingHours?: string;
   website?: string;
   phone?: string;
   cuisine?: string;
   address?: string;
   price?: string;
+  priceVerification?: {url:string;checked:string};
+  hoursVerification?: {url:string;checked:string};
   localTip?: string;
   localTipEs?: string;
   photoCredit?: {author:string;license:string;licenseUrl:string;source:string};

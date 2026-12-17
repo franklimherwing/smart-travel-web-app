@@ -128,7 +128,7 @@ export const europePOIs: POI[] = [
     "sources": []
   },
   {
-    "id": "vienna-stephen",
+  "id": "vienna-stephen",
     "name": "St. Stephen's Cathedral",
     "nameEs": "Catedral de San Esteban",
     "lat": 48.2085,
@@ -137,16 +137,39 @@ export const europePOIs: POI[] = [
     "emoji": "⛪",
     "triggerRadius": 90,
     "shortDescription": "The Gothic south tower was completed in 1433.",
-    "longDescription": "The Gothic south tower was completed in 1433. Look up at the patterned roof tiles.",
+    "longDescription": "Look up at the Gothic cathedral's roof. Its glazed tiles form an imperial double-headed eagle and the city's coat of arms. Construction began in the twelfth century; the south tower rises 136 metres above the city. Inside, the building has served generations of Viennese worshippers. The great Pummerin bell is housed in the shorter north tower.",
     "facts": [
-      "Look up at the patterned roof tiles."
+      "Construction began in the 12th century.",
+      "The south tower rises 136 metres.",
+      "There are 343 steps to the south tower's viewing chamber.",
+      "The Pummerin bell hangs in the 68-metre north tower.",
+      "The roof tiles depict a double-headed eagle and Vienna's coat of arms."
     ],
     "shortDescriptionEs": "La torre sur gótica se terminó en 1433.",
-    "longDescriptionEs": "La torre sur gótica se terminó en 1433. Mira los dibujos de las tejas del tejado.",
+    "longDescriptionEs": "Mira el tejado de la catedral gótica. Sus tejas esmaltadas forman un águila imperial bicéfala y el escudo de la ciudad. La construcción comenzó en el siglo XII; la torre sur se eleva 136 metros. En el interior, generaciones de vieneses han acudido a rezar. La gran campana Pummerin está en la torre norte.",
     "factsEs": [
-      "Mira los dibujos de las tejas del tejado."
+      "La construcción comenzó en el siglo XII.",
+      "La torre sur mide 136 metros.",
+      "Hay 343 escalones hasta el mirador de la torre sur.",
+      "La campana Pummerin cuelga en la torre norte de 68 metros.",
+      "Las tejas representan un águila bicéfala y el escudo de Viena."
     ],
-    "sources": []
+    "sources": [
+      {
+        "label": "Vienna Tourist Board — St. Stephen's Cathedral",
+        "url": "https://www.wien.info/en/see-do/sights-from-a-to-z/st-stephens-cathedral-359690"
+      }
+    ],
+    "namePt": "Catedral de Santo Estêvão",
+    "longDescriptionPt": "Olhe para o telhado da catedral gótica. As telhas vidradas formam uma águia imperial de duas cabeças e o brasão da cidade. A construção começou no século XII; a torre sul eleva-se a 136 metros. No interior, gerações de vienenses vieram rezar. O grande sino Pummerin encontra-se na torre norte.",
+    "shortDescriptionPt": "A torre sul gótica tem 136 metros.",
+    "factsPt": [
+      "A construção começou no século XII.",
+      "A torre sul tem 136 metros.",
+      "Há 343 degraus até à sala panorâmica da torre sul.",
+      "O sino Pummerin está na torre norte de 68 metros.",
+      "As telhas representam uma águia bicéfala e o brasão de Viena."
+    ]
   },
   {
     "id": "vienna-hofburg",
